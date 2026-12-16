@@ -8,8 +8,36 @@
 	<string>Pulse</string>
 	<key>CFBundleExecutable</key>
 	<string>PulsePrefs</string>
+	<key>CFBundleIconFiles</key>
+	<array>
+		<string>icon</string>
+	</array>
 	<key>CFBundleIconName</key>
 	<string>icon</string>
+	<key>CFBundleIcons</key>
+	<dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>icon</string>
+			</array>
+			<key>CFBundleIconName</key>
+			<string>icon</string>
+		</dict>
+	</dict>
+	<key>CFBundleIcons~ipad</key>
+	<dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>icon</string>
+			</array>
+			<key>CFBundleIconName</key>
+			<string>icon</string>
+		</dict>
+	</dict>
 	<key>CFBundleIdentifier</key>
 	<string>com.astro.pulse.prefs</string>
 	<key>CFBundleInfoDictionaryVersion</key>

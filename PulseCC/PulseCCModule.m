@@ -67,11 +67,11 @@ static void PulseCCReloadCallback(CFNotificationCenterRef center, void *observer
 }
 
 - (UIImage *)iconGlyph {
-    return [self pulseSymbolNamed:@"speedometer"];
+    return [self pulseSymbolNamed:@"waveform.path.ecg"];
 }
 
 - (UIImage *)selectedIconGlyph {
-    return [self pulseSymbolNamed:@"speedometer"];
+    return [self pulseSymbolNamed:@"waveform.path.ecg"];
 }
 
 - (UIImage *)glyphImage {
