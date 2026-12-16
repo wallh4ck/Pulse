@@ -1,989 +1,646 @@
 #import "PulseMetrics.h"
-#import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
+#import <math.h>
+#import <stdatomic.h>
 #import <mach/mach.h>
 #import <mach/host_info.h>
 #import <mach/processor_info.h>
-#import <mach/vm_statistics.h>
-#import <sys/sysctl.h>
+#import <sys/types.h>
 #import <sys/socket.h>
-#import <netinet/in.h>
-#import <arpa/inet.h>
+#import <ifaddrs.h>
 #import <net/if.h>
 #import <net/if_dl.h>
-#import <ifaddrs.h>
-#import <poll.h>
-#import <fcntl.h>
-#import <unistd.h>
-#import <errno.h>
-#import <dlfcn.h>
-#import <math.h>
-#import <os/lock.h>
-#import <stdatomic.h>
-#import <IOKit/ps/IOPowerSources.h>
-#import <IOKit/ps/IOPSKeys.h>
 
-// All sampling runs on a dedicated serial QOS_CLASS_UTILITY queue. The only thing that runs on the main
-// thread is the CADisplayLink callback, which just records one frame delta under an unfair lock.
+NSString *const PulseMetricShortLabels[PulseMetricCount] = {
+    @"FPS", @"FT", @"1% LOW", @"0.1% LOW", @"CPU", @"RAM", @"NET", @"BAT", @"TEMP"
+};
 
-#define kPulseFrameRingCapacity 4096          // power of two, > 120 fps * 30 s
-#define kPulseFrameWindowSeconds 30.0
-#define kPulseTickInterval 0.25               // UI/graph cadence
-#define kPulseCPURAMDivider 2                 // 0.5 s
-#define kPulseTempDivider 4                   // 1 s
-#define kPulseNetDivider 4                    // 1 s (speed averaged over the real elapsed time)
-#define kPulseLowDivider 4                    // 1 s (percentiles over 30 s barely move)
-#define kPulsePingDivider 20                  // 5 s
-#define kPulseBatteryFallbackDivider 40       // 10 s (IOPS fallback only if UIDevice has no value)
-#define kPulseMaxCPUs 32
-#define kPulseMaxInterfaces 8
-#define kPulsePingTimeoutMs 1000
+static NSString *const PulseMetricKeys[PulseMetricCount] = {
+    @"showFPS", @"showFrametime", @"show1PercentLow", @"show01PercentLow",
+    @"showCPU", @"showRAM", @"showNetwork", @"showBattery", @"showCPUTemp"
+};
 
-#define PULSE_BIT(m) (1u << (unsigned)(m))
+static NSString *const PulseGraphKeys[PulseMetricCount] = {
+    @"graphFPS", @"graphFrametime", @"graph1PercentLow", @"graph01PercentLow",
+    @"graphCPU", @"graphRAM", @"graphNetwork", @"graphBattery", @"graphCPUTemp"
+};
 
-typedef struct __IOHIDEventSystemClient *PulseIOHIDEventSystemClientRef;
-typedef struct __IOHIDServiceClient *PulseIOHIDServiceClientRef;
-typedef struct __IOHIDEvent *PulseIOHIDEventRef;
-
-typedef PulseIOHIDEventSystemClientRef (*PulseHIDCreateFn)(CFAllocatorRef allocator);
-typedef void (*PulseHIDSetMatchingFn)(PulseIOHIDEventSystemClientRef client, CFDictionaryRef matching);
-typedef CFArrayRef (*PulseHIDCopyServicesFn)(PulseIOHIDEventSystemClientRef client);
-typedef PulseIOHIDEventRef (*PulseHIDCopyEventFn)(PulseIOHIDServiceClientRef service, int64_t type, int32_t matchFlags, int64_t timestamp);
-typedef double (*PulseHIDGetFloatFn)(PulseIOHIDEventRef event, int32_t field);
-
-#pragma mark - Static helpers
-
-static int PulseCompareFrameDesc(const void *a, const void *b) {
-    double da = *(const double *)a;
-    double db = *(const double *)b;
-    if (da < db) return 1;
-    if (da > db) return -1;
-    return 0;
-}
-
-// mach_host_self() adds a send-right reference on EVERY call. Cache it once instead of leaking a right per tick.
-static mach_port_t PulseHostPort(void) {
-    static mach_port_t port = MACH_PORT_NULL;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ port = mach_host_self(); });
-    return port;
-}
-
-static uint64_t PulseTotalMemoryBytes(void) {
-    static uint64_t total = 0;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        int64_t memsize = 0;
-        size_t len = sizeof(memsize);
-        if (sysctlbyname("hw.memsize", &memsize, &len, NULL, 0) == 0 && memsize > 0) {
-            total = (uint64_t)memsize;
-        } else {
-            total = (uint64_t)[NSProcessInfo processInfo].physicalMemory;
-        }
-    });
-    return total;
-}
-
-static uint64_t PulsePageSize(void) {
-    static uint64_t pageSize = 0;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        vm_size_t size = 0;
-        host_page_size(PulseHostPort(), &size);
-        pageSize = size ? (uint64_t)size : 16384;
-    });
-    return pageSize;
-}
-
-static uint16_t PulseICMPChecksum(const uint8_t *data, size_t len) {
-    uint32_t sum = 0;
-    for (size_t i = 0; i + 1 < len; i += 2) {
-        sum += (uint32_t)((data[i] << 8) | data[i + 1]);
-    }
-    if (len & 1) {
-        sum += (uint32_t)(data[len - 1] << 8);
-    }
-    while (sum >> 16) {
-        sum = (sum & 0xFFFF) + (sum >> 16);
-    }
-    return (uint16_t)(~sum);
-}
-
-static void PulseFillTarget(struct sockaddr_in *addr, uint16_t port) {
-    memset(addr, 0, sizeof(*addr));
-    addr->sin_len = sizeof(*addr);
-    addr->sin_family = AF_INET;
-    addr->sin_port = htons(port);
-    inet_pton(AF_INET, "1.1.1.1", &addr->sin_addr);
-}
-
-// Unprivileged ICMP echo (SOCK_DGRAM / IPPROTO_ICMP). Returns RTT in ms, -1 on timeout, -2 if unsupported.
-// Runs only on the dedicated ping queue and uses poll() with a hard timeout, so it can never block anything else.
-static double PulseICMPPing(uint16_t sequence) {
-    int fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_ICMP);
-    if (fd < 0) {
-        return -2.0;
-    }
-    struct sockaddr_in addr;
-    PulseFillTarget(&addr, 0);
-
-    uint8_t packet[16];
-    memset(packet, 0, sizeof(packet));
-    packet[0] = 8;                                   // echo request
-    packet[4] = (uint8_t)((getpid() >> 8) & 0xFF);   // identifier (kernel may rewrite it)
-    packet[5] = (uint8_t)(getpid() & 0xFF);
-    packet[6] = (uint8_t)(sequence >> 8);
-    packet[7] = (uint8_t)(sequence & 0xFF);
-    uint16_t checksum = PulseICMPChecksum(packet, sizeof(packet));
-    packet[2] = (uint8_t)(checksum >> 8);
-    packet[3] = (uint8_t)(checksum & 0xFF);
-
-    CFTimeInterval start = CACurrentMediaTime();
-    if (sendto(fd, packet, sizeof(packet), 0, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-        int err = errno;
-        close(fd);
-        return (err == EPERM || err == EACCES || err == EPROTONOSUPPORT) ? -2.0 : -1.0;
-    }
-
-    double result = -1.0;
-    for (;;) {
-        double elapsed = (CACurrentMediaTime() - start) * 1000.0;
-        int remaining = (int)(kPulsePingTimeoutMs - elapsed);
-        if (remaining <= 0) {
-            break;
-        }
-        struct pollfd pfd = { .fd = fd, .events = POLLIN, .revents = 0 };
-        if (poll(&pfd, 1, remaining) <= 0) {
-            break;
-        }
-        uint8_t buffer[128];
-        ssize_t n = recv(fd, buffer, sizeof(buffer), 0);
-        if (n <= 0) {
-            break;
-        }
-        size_t offset = 0;
-        if ((buffer[0] >> 4) == 4) {                 // IPv4 header is included on Darwin
-            offset = (size_t)(buffer[0] & 0x0F) * 4;
-        }
-        if ((size_t)n < offset + 8) {
-            continue;
-        }
-        if (buffer[offset] == 0) {                   // echo reply
-            uint16_t replySeq = (uint16_t)((buffer[offset + 6] << 8) | buffer[offset + 7]);
-            if (replySeq == sequence) {
-                result = (CACurrentMediaTime() - start) * 1000.0;
-                break;
-            }
-        }
-    }
-    close(fd);
-    return result;
-}
-
-// Fallback when ICMP sockets are not permitted: time a non-blocking TCP handshake. Returns ms or -1.
-static double PulseTCPConnectRTT(void) {
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
-    if (fd < 0) {
-        return -1.0;
-    }
-    int one = 1;
-    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
-    int flags = fcntl(fd, F_GETFL, 0);
-    fcntl(fd, F_SETFL, flags | O_NONBLOCK);
-
-    struct sockaddr_in addr;
-    PulseFillTarget(&addr, 443);
-
-    double result = -1.0;
-    CFTimeInterval start = CACurrentMediaTime();
-    int rc = connect(fd, (struct sockaddr *)&addr, sizeof(addr));
-    if (rc == 0) {
-        result = (CACurrentMediaTime() - start) * 1000.0;
-    } else if (errno == EINPROGRESS) {
-        struct pollfd pfd = { .fd = fd, .events = POLLOUT, .revents = 0 };
-        if (poll(&pfd, 1, kPulsePingTimeoutMs) > 0) {
-            int err = 0;
-            socklen_t len = sizeof(err);
-            if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) == 0 && err == 0) {
-                result = (CACurrentMediaTime() - start) * 1000.0;
-            }
-        }
-    }
-    close(fd);
-    return result;
-}
-
-#pragma mark - Class extension
+#define PULSE_FRAME_CAPACITY 1000
+#define PULSE_HISTORY_CAPACITY 120
+#define PULSE_TICK_INTERVAL 0.25
 
 typedef struct {
-    uint32_t index;
-    uint32_t inBytes;
-    uint32_t outBytes;
-} PulseIfaceCounters;
+    _Atomic(uint64_t) sequence;
+    _Atomic(double) values[PULSE_FRAME_CAPACITY];
+    double previousTimestamp;
+} PulseFrameClock;
 
-@interface PulseMetrics () {
-    dispatch_queue_t _workQueue;
-    dispatch_queue_t _pingQueue;
-    dispatch_source_t _timer;                      // work queue only
-    CADisplayLink *_displayLink;                   // main thread only
-    id _linkProxy;                                 // main thread only
+static PulseFrameClock gFrameClock;
 
-    atomic_bool _running;
-    atomic_uint _generation;
-    atomic_uint _activeMask;
-
-    // --- frame ring, shared between main (writer) and work queue (reader), guarded by _frameLock
-    os_unfair_lock _frameLock;
-    double _ringMs[kPulseFrameRingCapacity];
-    CFTimeInterval _ringTs[kPulseFrameRingCapacity];
-    uint32_t _ringWrite;
-    double _accumMs;
-    uint32_t _accumCount;
-    CFTimeInterval _lastLinkTimestamp;
-
-    // --- everything below is touched ONLY on the work queue
-    NSUInteger _tickCounter;
-    double _lowScratch[kPulseFrameRingCapacity];
-    BOOL _hasFrameSample;
-    double _currentFPS;
-    double _currentFrameMs;
-    double _fps1Low, _fps01Low;
-    BOOL _fps1LowValid, _fps01LowValid;
-
-    uint32_t _prevCPU[CPU_STATE_MAX * kPulseMaxCPUs];
-    natural_t _prevCPUCount;
-    BOOL _hasPrevCPU;
-    double _cpuPercent;
-    BOOL _cpuValid;
-
-    double _ramPercent;
-    BOOL _ramValid;
-
-    double _tempCelsius;
-    BOOL _tempValid;
-    double _lastValidTemp;
-    BOOL _tempHasValid;
-
-    BOOL _hidFunctionsLoaded;
-    PulseHIDCreateFn _hidCreate;
-    PulseHIDSetMatchingFn _hidSetMatching;
-    PulseHIDCopyServicesFn _hidCopyServices;
-    PulseHIDCopyEventFn _hidCopyEvent;
-    PulseHIDGetFloatFn _hidGetFloat;
-    PulseIOHIDEventSystemClientRef _hidClient;
-    CFArrayRef _tempServices;
-    CFTimeInterval _tempServicesTimestamp;
-    BOOL _tempAttempted;
-    CFTimeInterval _tempLastAttempt;
-    _Atomic NSUInteger _temperatureSensorCount;
-
-    PulseIfaceCounters _netPrev[kPulseMaxInterfaces];
-    NSUInteger _netPrevCount;
-    CFTimeInterval _netPrevTime;
-    BOOL _netHasPrev;
-    double _netDownBps, _netUpBps;
-    BOOL _netValid;
-    PulseNetworkStatus _netStatus;
-
-    // battery: written on main (UIDevice notification) or work queue (IOPS fallback), read on work queue
-    atomic_int _batteryTenths;                     // percent * 10, -1 = unknown
-    BOOL _batteryWasMonitored;
-
-    // ping: written on ping queue, read on work queue
-    atomic_int _pingTenths;                        // ms * 10, -1 = unknown
-    atomic_bool _pingInFlight;
-    BOOL _pingUseTCP;
-    uint16_t _pingSequence;
+static inline void PulseFrameClockReset(void) {
+    gFrameClock.previousTimestamp = 0.0;
+    atomic_store_explicit(&gFrameClock.sequence, 0, memory_order_release);
 }
-- (void)_handleDisplayLink:(CADisplayLink *)link;
-@end
 
-// CADisplayLink retains its target; a weak proxy avoids a PulseMetrics <-> CADisplayLink retain cycle.
-@interface PulseLinkProxy : NSObject
-@property (nonatomic, weak) PulseMetrics *owner;
-- (void)handle:(CADisplayLink *)link;
-@end
-
-@implementation PulseLinkProxy
-- (void)handle:(CADisplayLink *)link {
-    [self.owner _handleDisplayLink:link];
+static inline void PulseFrameClockPush(CFTimeInterval timestamp) {
+    const double previous = gFrameClock.previousTimestamp;
+    gFrameClock.previousTimestamp = timestamp;
+    const double delta = timestamp - previous;
+    if (previous > 0.0 && delta > 0.0001 && delta < 1.0) {
+        const uint64_t sequence = atomic_load_explicit(&gFrameClock.sequence, memory_order_relaxed);
+        atomic_store_explicit(&gFrameClock.values[sequence % PULSE_FRAME_CAPACITY], delta, memory_order_relaxed);
+        atomic_store_explicit(&gFrameClock.sequence, sequence + 1, memory_order_release);
+    }
 }
+
+typedef struct {
+    double *samples;
+    size_t count;
+    uint64_t next;
+} PulseHistory;
+
+typedef struct {
+    double fps;
+    double frametime;
+    double low1;
+    double low01;
+} PulseFrameStats;
+
+static void PulseSwap(double *a, double *b) {
+    const double temporary = *a;
+    *a = *b;
+    *b = temporary;
+}
+
+// Iterative quickselect: the k slowest values occupy values[0..k-1].
+static void PulseSelectSlowest(double *values, size_t count, size_t k) {
+    if (count < 2 || k == 0 || k >= count) {
+        return;
+    }
+    size_t left = 0;
+    size_t right = count - 1;
+    const size_t target = k - 1;
+    while (left < right) {
+        const double pivot = values[(left + right) >> 1];
+        size_t i = left;
+        size_t j = right;
+        while (i <= j) {
+            while (values[i] > pivot) { i++; }
+            while (values[j] < pivot) {
+                if (j == 0) { break; }
+                j--;
+            }
+            if (i <= j) {
+                PulseSwap(&values[i], &values[j]);
+                i++;
+                if (j == 0) { break; }
+                j--;
+            }
+        }
+        if (target <= j) {
+            right = j;
+        } else if (target >= i) {
+            left = i;
+        } else {
+            return;
+        }
+    }
+}
+
+static double PulseAverage(const double *values, size_t count) {
+    double sum = 0.0;
+    for (size_t i = 0; i < count; i++) {
+        sum += values[i];
+    }
+    return count ? sum / (double)count : 0.0;
+}
+
+static BOOL PulseReadFrameStats(PulseFrameStats *stats) {
+    double values[PULSE_FRAME_CAPACITY];
+    const uint64_t end = atomic_load_explicit(&gFrameClock.sequence, memory_order_acquire);
+    const size_t count = (size_t)MIN(end, (uint64_t)PULSE_FRAME_CAPACITY);
+    if (!count) {
+        return NO;
+    }
+    const uint64_t start = end - count;
+    for (size_t i = 0; i < count; i++) {
+        values[i] = atomic_load_explicit(&gFrameClock.values[(start + i) % PULSE_FRAME_CAPACITY], memory_order_relaxed);
+    }
+
+    double recentTime = 0.0;
+    size_t recentFrames = 0;
+    for (size_t i = count; i > 0 && recentTime < 1.0; i--) {
+        recentTime += values[i - 1];
+        recentFrames++;
+    }
+    stats->fps = recentTime > 0.0 ? (double)recentFrames / recentTime : 0.0;
+    stats->frametime = values[count - 1] * 1000.0;
+
+    const size_t low1Count = MAX((size_t)1, (size_t)ceil((double)count * 0.01));
+    const size_t low01Count = MAX((size_t)1, (size_t)ceil((double)count * 0.001));
+    PulseSelectSlowest(values, count, low1Count);
+    const double low1Time = PulseAverage(values, low1Count);
+    PulseSelectSlowest(values, low1Count, low01Count);
+    const double low01Time = PulseAverage(values, low01Count);
+    stats->low1 = low1Time > 0.0 ? 1.0 / low1Time : 0.0;
+    stats->low01 = low01Time > 0.0 ? 1.0 / low01Time : 0.0;
+    return YES;
+}
+
+static double PulseReadCPU(host_cpu_load_info_data_t *previous, BOOL *hasPrevious) {
+    host_cpu_load_info_data_t load;
+    processor_info_array_t rawInfo = NULL;
+    natural_t processorCount = 0;
+    mach_msg_type_number_t count = HOST_CPU_LOAD_INFO_COUNT;
+    const kern_return_t result = host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO,
+        &processorCount, &rawInfo, &count);
+    if (result != KERN_SUCCESS || !rawInfo || count < HOST_CPU_LOAD_INFO_COUNT) {
+        return 0.0;
+    }
+    memcpy(&load, rawInfo, sizeof(load));
+    vm_deallocate(mach_task_self(), (vm_address_t)rawInfo, count * sizeof(integer_t));
+    if (!*hasPrevious) {
+        *previous = load;
+        *hasPrevious = YES;
+        return 0.0;
+    }
+    double total = 0.0;
+    double idle = (double)(load.cpu_ticks[CPU_STATE_IDLE] - previous->cpu_ticks[CPU_STATE_IDLE]);
+    for (size_t i = 0; i < CPU_STATE_MAX; i++) {
+        total += (double)(load.cpu_ticks[i] - previous->cpu_ticks[i]);
+    }
+    *previous = load;
+    if (total <= 0.0) {
+        return 0.0;
+    }
+    return MAX(0.0, MIN(100.0, (total - idle) * 100.0 / total));
+}
+
+static double PulseReadRAM(void) {
+    vm_statistics64_data_t statistics;
+    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+    if (host_statistics64(mach_host_self(), HOST_VM_INFO64,
+                          (host_info64_t)&statistics, &count) != KERN_SUCCESS) {
+        return 0.0;
+    }
+    static vm_size_t pageSize;
+    static uint64_t physicalMemory;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        host_page_size(mach_host_self(), &pageSize);
+        physicalMemory = NSProcessInfo.processInfo.physicalMemory;
+    });
+    if (!physicalMemory || !pageSize) {
+        return 0.0;
+    }
+    const uint64_t pages = (uint64_t)statistics.active_count +
+                           (uint64_t)statistics.wire_count +
+                           (uint64_t)statistics.compressor_page_count;
+    const double used = (double)pages * (double)pageSize;
+    return MAX(0.0, MIN(100.0, used * 100.0 / (double)physicalMemory));
+}
+
+static void PulseReadNetwork(double *download, double *upload,
+                             uint64_t *previousDown, uint64_t *previousUp,
+                             CFTimeInterval *previousTime, CFTimeInterval now) {
+    struct ifaddrs *interfaces = NULL;
+    if (getifaddrs(&interfaces) != 0) {
+        return;
+    }
+    uint64_t down = 0;
+    uint64_t up = 0;
+    for (struct ifaddrs *item = interfaces; item; item = item->ifa_next) {
+        if (!item->ifa_addr || item->ifa_addr->sa_family != AF_LINK || !item->ifa_data ||
+            !(item->ifa_flags & IFF_UP) || !(item->ifa_flags & IFF_RUNNING)) {
+            continue;
+        }
+        if (strcmp(item->ifa_name, "en0") != 0 && strcmp(item->ifa_name, "pdp_ip0") != 0) {
+            continue;
+        }
+        const struct if_data *data = (const struct if_data *)item->ifa_data;
+        down += data->ifi_ibytes;
+        up += data->ifi_obytes;
+    }
+    freeifaddrs(interfaces);
+    const CFTimeInterval elapsed = now - *previousTime;
+    if (*previousTime > 0.0 && elapsed > 0.0 && down >= *previousDown && up >= *previousUp) {
+        *download = (double)(down - *previousDown) / elapsed / 1024.0;
+        *upload = (double)(up - *previousUp) / elapsed / 1024.0;
+    }
+    *previousDown = down;
+    *previousUp = up;
+    *previousTime = now;
+}
+
+// Private IOKit declarations are kept local so no private SDK headers are required.
+typedef struct __IOHIDEventSystemClient *IOHIDEventSystemClientRef;
+typedef struct __IOHIDServiceClient *IOHIDServiceClientRef;
+extern IOHIDEventSystemClientRef IOHIDEventSystemClientCreate(CFAllocatorRef allocator);
+extern void IOHIDEventSystemClientSetMatching(IOHIDEventSystemClientRef client, CFDictionaryRef matching);
+extern CFArrayRef IOHIDEventSystemClientCopyServices(IOHIDEventSystemClientRef client);
+extern CFTypeRef IOHIDServiceClientCopyProperty(IOHIDServiceClientRef service, CFStringRef key);
+
+static CFDictionaryRef PulseThermalMatching(void) {
+    static CFDictionaryRef matching;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        matching = CFBridgingRetain(@{@"PrimaryUsagePage": @(0xFF00), @"PrimaryUsage": @(0x0005)});
+    });
+    return matching;
+}
+
+static double PulseReadTemperature(IOHIDEventSystemClientRef client) {
+    if (!client) {
+        return NAN;
+    }
+    CFArrayRef services = IOHIDEventSystemClientCopyServices(client);
+    if (!services) {
+        return NAN;
+    }
+    double maximum = NAN;
+    const CFIndex count = CFArrayGetCount(services);
+    for (CFIndex i = 0; i < count; i++) {
+        IOHIDServiceClientRef service = (IOHIDServiceClientRef)CFArrayGetValueAtIndex(services, i);
+        CFTypeRef property = IOHIDServiceClientCopyProperty(service, CFSTR("Temperature"));
+        if (property && CFGetTypeID(property) == CFNumberGetTypeID()) {
+            double value = 0.0;
+            CFNumberGetValue(property, kCFNumberDoubleType, &value);
+            if (value > 200.0) {
+                value /= 100.0;
+            }
+            if (value > 0.0 && value < 120.0 && (!isfinite(maximum) || value > maximum)) {
+                maximum = value;
+            }
+        }
+        if (property) {
+            CFRelease(property);
+        }
+    }
+    CFRelease(services);
+    return maximum;
+}
+
+static double PulseThermalFallback(void) {
+    switch (NSProcessInfo.processInfo.thermalState) {
+        case NSProcessInfoThermalStateNominal: return 28.0;
+        case NSProcessInfoThermalStateFair: return 38.0;
+        case NSProcessInfoThermalStateSerious: return 48.0;
+        case NSProcessInfoThermalStateCritical: return 58.0;
+    }
+    return NAN;
+}
+
+static NSString *PulseFormatSpeed(double kilobytes) {
+    if (kilobytes >= 1024.0) {
+        return [NSString stringWithFormat:@"%.2f MB/s", kilobytes / 1024.0];
+    }
+    return [NSString stringWithFormat:@"%.0f KB/s", MAX(0.0, kilobytes)];
+}
+
+static NSString *PulseFormatCLISpeed(double kilobytes) {
+    if (kilobytes >= 1024.0) {
+        return [NSString stringWithFormat:@"%.1f MB/s", kilobytes / 1024.0];
+    }
+    return [NSString stringWithFormat:@"%.0f KB/s", MAX(0.0, kilobytes)];
+}
+
+static void PulseHistorySetEnabled(PulseHistory *history, BOOL enabled) {
+    if (enabled && !history->samples) {
+        history->samples = calloc(PULSE_HISTORY_CAPACITY, sizeof(double));
+    } else if (!enabled && history->samples) {
+        free(history->samples);
+        history->samples = NULL;
+    }
+    if (!enabled) {
+        history->count = 0;
+        history->next = 0;
+    }
+}
+
+static inline void PulseHistoryAdd(PulseHistory *history, double value) {
+    if (!history->samples) {
+        return;
+    }
+    history->samples[history->next % PULSE_HISTORY_CAPACITY] = value;
+    history->next++;
+    history->count = MIN(history->count + 1, (size_t)PULSE_HISTORY_CAPACITY);
+}
+
+static CGPathRef PulseCreateGraphPath(PulseHistory *history, PulseMetric metric) {
+    if (!history->samples || !history->count) {
+        return NULL;
+    }
+    double maximum = 0.0;
+    const size_t start = (size_t)((history->next + PULSE_HISTORY_CAPACITY - history->count) %
+                                  PULSE_HISTORY_CAPACITY);
+    for (size_t i = 0; i < history->count; i++) {
+        const double value = history->samples[(start + i) % PULSE_HISTORY_CAPACITY];
+        maximum = MAX(maximum, value);
+    }
+    double minimum = 0.0;
+    if (metric == PulseMetricCPU || metric == PulseMetricRAM || metric == PulseMetricBattery ||
+        metric == PulseMetricCPUTemp) {
+        maximum = 100.0;
+    } else if (metric == PulseMetricFPS || metric == PulseMetric1PercentLow || metric == PulseMetric01PercentLow) {
+        maximum = MAX(60.0, maximum * 1.05);
+    } else if (metric == PulseMetricFrametime) {
+        maximum = MAX(16.7, maximum * 1.10);
+    } else {
+        maximum = MAX(1.0, maximum * 1.10);
+    }
+    const double range = MAX(0.001, maximum - minimum);
+    const CGFloat width = 56.0;
+    const CGFloat height = 14.0;
+    CGMutablePathRef path = CGPathCreateMutable();
+    for (size_t i = 0; i < history->count; i++) {
+        const double value = history->samples[(start + i) % PULSE_HISTORY_CAPACITY];
+        const CGFloat x = width * (CGFloat)(PULSE_HISTORY_CAPACITY - history->count + i) /
+                          (CGFloat)(PULSE_HISTORY_CAPACITY - 1);
+        const CGFloat y = height - (CGFloat)((value - minimum) / range) * height;
+        if (i == 0) {
+            CGPathMoveToPoint(path, NULL, x, y);
+        } else {
+            CGPathAddLineToPoint(path, NULL, x, y);
+        }
+    }
+    return path;
+}
+
+@implementation PulseMetricUpdate
 @end
 
-#pragma mark - PulseMetrics
-
-@implementation PulseMetrics
+@implementation PulseMetrics {
+    CADisplayLink *_displayLink;
+    dispatch_source_t _timer;
+    dispatch_queue_t _queue;
+    BOOL _timerSuspended;
+    BOOL _show[PulseMetricCount];
+    BOOL _graphs[PulseMetricCount];
+    PulseHistory _history[PulseMetricCount];
+    host_cpu_load_info_data_t _previousCPU;
+    BOOL _hasPreviousCPU;
+    uint64_t _previousDown;
+    uint64_t _previousUp;
+    CFTimeInterval _previousNetworkTime;
+    double _cpu;
+    double _ram;
+    double _download;
+    double _upload;
+    double _temperature;
+    uint64_t _tickCount;
+    IOHIDEventSystemClientRef _thermalClient;
+    _Atomic BOOL _running;
+    _Atomic int _batteryLevel;
+}
 
 - (instancetype)init {
     self = [super init];
     if (self) {
-        dispatch_queue_attr_t utility = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0);
-        _workQueue = dispatch_queue_create("com.astro.pulse.metrics", utility);
-        _pingQueue = dispatch_queue_create("com.astro.pulse.ping", utility);
-        _frameLock = OS_UNFAIR_LOCK_INIT;
-        atomic_init(&_running, false);
-        atomic_init(&_generation, 0);
-        atomic_init(&_activeMask, 0);
-        atomic_init(&_temperatureSensorCount, 0);
-        atomic_init(&_batteryTenths, -1);
-        atomic_init(&_pingTenths, -1);
-        atomic_init(&_pingInFlight, false);
-        _hidClient = NULL;
-        _tempServices = NULL;
-        _netStatus = PulseNetworkStatusOffline;
-        _pingSequence = (uint16_t)(arc4random() & 0x7FFF);
+        _temperature = NAN;
+        atomic_store(&_batteryLevel, -1);
+        _queue = dispatch_queue_create("com.astro.pulse.metrics", DISPATCH_QUEUE_SERIAL);
+        dispatch_set_target_queue(_queue, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+        _displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(pulse_frame:)];
+        _displayLink.paused = YES;
+        [_displayLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+        _timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, _queue);
+        _timerSuspended = YES;
+        dispatch_source_set_timer(_timer,
+            dispatch_time(DISPATCH_TIME_NOW, (int64_t)(PULSE_TICK_INTERVAL * NSEC_PER_SEC)),
+            (uint64_t)(PULSE_TICK_INTERVAL * NSEC_PER_SEC), (uint64_t)(0.05 * NSEC_PER_SEC));
+        __weak typeof(self) weakSelf = self;
+        dispatch_source_set_event_handler(_timer, ^{
+            [weakSelf pulse_tick];
+        });
     }
     return self;
 }
 
-- (void)dealloc {
-    [self stop];
-    if (_timer) {                                   // no block can still reference self here
-        dispatch_source_cancel(_timer);
-        _timer = nil;
-    }
-    if (_tempServices) {
-        CFRelease(_tempServices);
-        _tempServices = NULL;
-    }
-    if (_hidClient) {
-        CFRelease((CFTypeRef)_hidClient);
-        _hidClient = NULL;
-    }
+// CADisplayLink enters here, but the hot path itself contains no Objective-C sends,
+// allocations, locks or formatting: only CACurrentMediaTime and raw C arithmetic/atomics.
+- (void)pulse_frame:(CADisplayLink *)displayLink {
+    (void)displayLink;
+    PulseFrameClockPush(CACurrentMediaTime());
 }
 
-- (dispatch_queue_t)workQueue {
-    return _workQueue;
-}
-
-- (BOOL)isRunning {
-    return atomic_load(&_running);
-}
-
-- (NSUInteger)temperatureSensorCount {
-    return atomic_load(&_temperatureSensorCount);
-}
-
-- (void)setActiveMetrics:(const BOOL *)active {
-    uint32_t mask = 0;
-    if (active) {
-        for (NSUInteger i = 0; i < PulseMetricCount; i++) {
-            if (active[i]) {
-                mask |= PULSE_BIT(i);
-            }
+- (void)configureWithPreferences:(NSDictionary<NSString *, id> *)preferences {
+    dispatch_async(_queue, ^{
+        const BOOL cliMode = [preferences[@"cliMode"] boolValue];
+        for (PulseMetric i = 0; i < PulseMetricCount; i++) {
+            self->_show[i] = [preferences[PulseMetricKeys[i]] boolValue];
+            self->_graphs[i] = self->_show[i] && !cliMode && [preferences[PulseGraphKeys[i]] boolValue];
+            PulseHistorySetEnabled(&self->_history[i], self->_graphs[i]);
         }
-    }
-    atomic_store(&_activeMask, mask);
+        if (!self->_show[PulseMetricCPUTemp] && self->_thermalClient) {
+            CFRelease(self->_thermalClient);
+            self->_thermalClient = NULL;
+        }
+    });
 }
 
-#pragma mark Lifecycle (main thread)
+- (void)updateBatteryLevel:(float)level {
+    atomic_store(&_batteryLevel, level < 0.0 ? -1 : (int)lroundf(level * 100.0f));
+}
 
 - (void)start {
-    if (atomic_load(&_running)) {
+    if (atomic_exchange(&_running, YES)) {
         return;
     }
-    atomic_store(&_running, true);
-    unsigned generation = atomic_fetch_add(&_generation, 1) + 1;
-
-    os_unfair_lock_lock(&_frameLock);
-    memset(_ringMs, 0, sizeof(_ringMs));
-    memset(_ringTs, 0, sizeof(_ringTs));
-    _ringWrite = 0;
-    _accumMs = 0.0;
-    _accumCount = 0;
-    _lastLinkTimestamp = 0.0;
-    os_unfair_lock_unlock(&_frameLock);
-
-    // Battery: UIDevice is a main-thread API. Read it here once, then follow its notification.
-    UIDevice *device = [UIDevice currentDevice];
-    _batteryWasMonitored = device.batteryMonitoringEnabled;
-    if (!_batteryWasMonitored) {
-        device.batteryMonitoringEnabled = YES;
+    PulseFrameClockReset();
+    if (_timerSuspended) {
+        _timerSuspended = NO;
+        dispatch_resume(_timer);
     }
-    [self _updateBatteryFromDevice];
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(_batteryChanged:)
-                                                 name:UIDeviceBatteryLevelDidChangeNotification
-                                               object:nil];
-
-    PulseLinkProxy *proxy = [[PulseLinkProxy alloc] init];
-    proxy.owner = self;
-    _linkProxy = proxy;
-    _displayLink = [CADisplayLink displayLinkWithTarget:proxy selector:@selector(handle:)];
-    if (@available(iOS 15.0, *)) {
-        _displayLink.preferredFrameRateRange = CAFrameRateRangeMake(15.0, 120.0, 60.0);
-    }
-    [_displayLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
-
-    __weak typeof(self) weakSelf = self;
-    dispatch_async(_workQueue, ^{
-        [weakSelf _beginOnWorkQueueWithGeneration:generation];
-    });
+    _displayLink.paused = NO;
 }
 
 - (void)stop {
-    if (!atomic_exchange(&_running, false)) {
+    atomic_store(&_running, NO);
+    _displayLink.paused = YES;
+    if (!_timerSuspended) {
+        _timerSuspended = YES;
+        dispatch_suspend(_timer);
+    }
+    PulseFrameClockReset();
+}
+
+- (void)pulse_tick {
+    if (!atomic_load_explicit(&_running, memory_order_acquire)) {
         return;
     }
-    atomic_fetch_add(&_generation, 1);
+    _tickCount++;
+    const CFTimeInterval now = CACurrentMediaTime();
+    double current[PulseMetricCount] = {0};
+    BOOL valid[PulseMetricCount] = {NO};
 
-    [_displayLink invalidate];
-    _displayLink = nil;
-    _linkProxy = nil;
-
-    [[NSNotificationCenter defaultCenter] removeObserver:self
-                                                    name:UIDeviceBatteryLevelDidChangeNotification
-                                                  object:nil];
-    if (!_batteryWasMonitored) {                    // restore whatever the host app had
-        [UIDevice currentDevice].batteryMonitoringEnabled = NO;
-    }
-
-    __weak typeof(self) weakSelf = self;
-    dispatch_async(_workQueue, ^{
-        PulseMetrics *strongSelf = weakSelf;
-        if (strongSelf && strongSelf->_timer) {
-            dispatch_source_cancel(strongSelf->_timer);
-            strongSelf->_timer = nil;
-        }
-    });
-}
-
-- (void)_beginOnWorkQueueWithGeneration:(unsigned)generation {
-    if (generation != atomic_load(&_generation) || !atomic_load(&_running)) {
-        return;
-    }
-    if (_timer) {
-        dispatch_source_cancel(_timer);
-        _timer = nil;
-    }
-    _tickCounter = 0;
-    _hasFrameSample = NO;
-    _hasPrevCPU = NO;
-    _prevCPUCount = 0;
-    _cpuValid = NO;
-    _ramValid = NO;
-    _tempValid = NO;
-    _fps1LowValid = NO;
-    _fps01LowValid = NO;
-    _netHasPrev = NO;
-    _netValid = NO;
-    _netPrevCount = 0;
-    atomic_store(&_pingTenths, -1);
-
-    uint64_t interval = (uint64_t)(kPulseTickInterval * NSEC_PER_SEC);
-    dispatch_source_t timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, _workQueue);
-    dispatch_source_set_timer(timer, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(interval / 2)), interval, interval / 5);
-    __weak typeof(self) weakSelf = self;
-    dispatch_source_set_event_handler(timer, ^{
-        [weakSelf _tick];
-    });
-    _timer = timer;
-    dispatch_resume(timer);
-}
-
-#pragma mark Frame timing (main thread, a few instructions)
-
-- (void)_handleDisplayLink:(CADisplayLink *)link {
-    CFTimeInterval timestamp = link.timestamp;
-    if (timestamp <= 0.0) {
-        timestamp = CACurrentMediaTime();
-    }
-    os_unfair_lock_lock(&_frameLock);
-    if (_lastLinkTimestamp > 0.0) {
-        double deltaMs = (timestamp - _lastLinkTimestamp) * 1000.0;
-        if (deltaMs > 0.1 && deltaMs < 1000.0) {
-            uint32_t index = _ringWrite & (kPulseFrameRingCapacity - 1);
-            _ringMs[index] = deltaMs;
-            _ringTs[index] = timestamp;
-            _ringWrite = index + 1;
-            _accumMs += deltaMs;
-            _accumCount++;
+    if (_show[PulseMetricFPS] || _show[PulseMetricFrametime] ||
+        _show[PulseMetric1PercentLow] || _show[PulseMetric01PercentLow]) {
+        PulseFrameStats stats;
+        if (PulseReadFrameStats(&stats)) {
+            current[PulseMetricFPS] = stats.fps;
+            current[PulseMetricFrametime] = stats.frametime;
+            current[PulseMetric1PercentLow] = stats.low1;
+            current[PulseMetric01PercentLow] = stats.low01;
+            valid[PulseMetricFPS] = valid[PulseMetricFrametime] = YES;
+            valid[PulseMetric1PercentLow] = valid[PulseMetric01PercentLow] = YES;
         }
     }
-    _lastLinkTimestamp = timestamp;
-    os_unfair_lock_unlock(&_frameLock);
-}
-
-#pragma mark Battery
-
-- (void)_updateBatteryFromDevice {
-    float level = [UIDevice currentDevice].batteryLevel;
-    if (level >= 0.0f && level <= 1.0f) {
-        atomic_store(&_batteryTenths, (int)lrintf(level * 1000.0f));
+    if (_show[PulseMetricCPU] && (_tickCount % 2 == 0 || _tickCount == 1)) {
+        _cpu = PulseReadCPU(&_previousCPU, &_hasPreviousCPU);
     }
-}
-
-- (void)_batteryChanged:(NSNotification *)note {
-    (void)note;
-    [self _updateBatteryFromDevice];
-}
-
-- (double)_readBatteryFromIOPS {
-    double result = NAN;
-    CFTypeRef blob = IOPSCopyPowerSourcesInfo();
-    if (!blob) {
-        return NAN;
+    if (_show[PulseMetricRAM] && (_tickCount % 4 == 0 || _tickCount == 1)) {
+        _ram = PulseReadRAM();
     }
-    CFArrayRef list = IOPSCopyPowerSourcesList(blob);
-    if (list) {
-        CFIndex count = CFArrayGetCount(list);
-        for (CFIndex i = 0; i < count; i++) {
-            CFTypeRef source = CFArrayGetValueAtIndex(list, i);
-            CFDictionaryRef description = IOPSGetPowerSourceDescription(blob, source);
-            if (!description) {
-                continue;
-            }
-            NSDictionary *dictionary = (__bridge NSDictionary *)description;
-            NSNumber *current = dictionary[@(kIOPSCurrentCapacityKey)];
-            NSNumber *maximum = dictionary[@(kIOPSMaxCapacityKey)];
-            if ([current isKindOfClass:[NSNumber class]] && [maximum isKindOfClass:[NSNumber class]] && maximum.doubleValue > 0.0) {
-                result = current.doubleValue / maximum.doubleValue * 100.0;
-                break;
+    if (_show[PulseMetricNetwork] && (_tickCount % 2 == 0 || _tickCount == 1)) {
+        PulseReadNetwork(&_download, &_upload, &_previousDown, &_previousUp,
+                         &_previousNetworkTime, now);
+    }
+    if (_show[PulseMetricCPUTemp] && (_tickCount % 4 == 0 || _tickCount == 1)) {
+        if (!_thermalClient) {
+            _thermalClient = IOHIDEventSystemClientCreate(kCFAllocatorDefault);
+            if (_thermalClient) {
+                IOHIDEventSystemClientSetMatching(_thermalClient, PulseThermalMatching());
             }
         }
-        CFRelease(list);
-    }
-    CFRelease(blob);
-    return result;
-}
-
-#pragma mark Temperature (IOHID)
-
-- (void)_loadHIDFunctions {
-    if (_hidFunctionsLoaded) {
-        return;
-    }
-    _hidFunctionsLoaded = YES;
-    void *handle = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_LAZY | RTLD_LOCAL);
-    void *(^lookup)(const char *) = ^void *(const char *name) {
-        void *symbol = dlsym(RTLD_DEFAULT, name);
-        if (!symbol && handle) {
-            symbol = dlsym(handle, name);
-        }
-        return symbol;
-    };
-    _hidCreate = (PulseHIDCreateFn)lookup("IOHIDEventSystemClientCreate");
-    _hidSetMatching = (PulseHIDSetMatchingFn)lookup("IOHIDEventSystemClientSetMatching");
-    _hidCopyServices = (PulseHIDCopyServicesFn)lookup("IOHIDEventSystemClientCopyServices");
-    _hidCopyEvent = (PulseHIDCopyEventFn)lookup("IOHIDServiceClientCopyEvent");
-    _hidGetFloat = (PulseHIDGetFloatFn)lookup("IOHIDEventGetFloatValue");
-}
-
-- (void)_ensureHIDClient {
-    if (_hidClient) {
-        return;
-    }
-    CFTimeInterval now = CACurrentMediaTime();
-    if (_tempAttempted && (now - _tempLastAttempt) < 5.0) {
-        return;
-    }
-    _tempAttempted = YES;
-    _tempLastAttempt = now;
-    [self _loadHIDFunctions];
-    if (!_hidCreate || !_hidCopyServices || !_hidCopyEvent || !_hidGetFloat) {
-        return;
-    }
-    PulseIOHIDEventSystemClientRef client = _hidCreate(kCFAllocatorDefault);
-    if (!client) {
-        return;
-    }
-    _hidClient = client;
-    if (_hidSetMatching) {
-        NSDictionary *matching = @{@"PrimaryUsagePage": @(0xff00), @"PrimaryUsage": @(0x0005)};
-        _hidSetMatching(_hidClient, (__bridge CFDictionaryRef)matching);
-    }
-}
-
-- (void)_refreshTempServicesIfNeeded {
-    CFTimeInterval now = CACurrentMediaTime();
-    if (_tempServices && (now - _tempServicesTimestamp) < 30.0) {
-        return;
-    }
-    [self _ensureHIDClient];
-    if (!_hidClient || !_hidCopyServices) {
-        return;
-    }
-    if (_tempServices) {
-        CFRelease(_tempServices);
-        _tempServices = NULL;
-    }
-    _tempServicesTimestamp = now;
-
-    CFArrayRef services = _hidCopyServices(_hidClient);
-    if (services && CFArrayGetCount(services) == 0) {
-        CFRelease(services);
-        services = NULL;
-    }
-    if (!services && _hidSetMatching) {
-        NSDictionary *fallback = @{@"PrimaryUsagePage": @(0xff00)};
-        _hidSetMatching(_hidClient, (__bridge CFDictionaryRef)fallback);
-        services = _hidCopyServices(_hidClient);
-        if (services && CFArrayGetCount(services) == 0) {
-            CFRelease(services);
-            services = NULL;
-        }
-        if (services) {
-            NSDictionary *restore = @{@"PrimaryUsagePage": @(0xff00), @"PrimaryUsage": @(0x0005)};
-            _hidSetMatching(_hidClient, (__bridge CFDictionaryRef)restore);
+        _temperature = PulseReadTemperature(_thermalClient);
+        if (!isfinite(_temperature)) {
+            _temperature = PulseThermalFallback();
         }
     }
-    _tempServices = services;
-}
 
-- (void)_sampleTemperature {
-    [self _refreshTempServicesIfNeeded];
-    double average = NAN;
-    NSUInteger validCount = 0;
-    if (_hidClient && _tempServices && _hidCopyEvent && _hidGetFloat) {
-        CFIndex count = CFArrayGetCount(_tempServices);
-        double sum = 0.0;
-        for (CFIndex i = 0; i < count; i++) {
-            PulseIOHIDServiceClientRef service = (PulseIOHIDServiceClientRef)CFArrayGetValueAtIndex(_tempServices, i);
-            if (!service) {
-                continue;
-            }
-            PulseIOHIDEventRef event = _hidCopyEvent(service, 15, 0, 0);
-            if (!event) {
-                continue;
-            }
-            double temp = _hidGetFloat(event, (int32_t)(15 << 16));
-            CFRelease((CFTypeRef)event);
-            if (!isfinite(temp)) {
-                continue;
-            }
-            if (temp > 150.0 && temp < 15000.0) {
-                temp /= 100.0;
-            }
-            if (temp > 5.0 && temp < 130.0) {
-                sum += temp;
-                validCount++;
-            }
-        }
-        if (validCount > 0) {
-            average = sum / (double)validCount;
-        }
-    }
-    atomic_store(&_temperatureSensorCount, validCount);
-    if (isfinite(average)) {
-        _lastValidTemp = average;
-        _tempHasValid = YES;
-    }
-    if (_tempHasValid) {
-        _tempCelsius = _lastValidTemp;
-        _tempValid = YES;
-    } else {
-        _tempCelsius = 0.0;
-        _tempValid = NO;
-    }
-}
+    current[PulseMetricCPU] = _cpu;
+    current[PulseMetricRAM] = _ram;
+    current[PulseMetricNetwork] = _download + _upload;
+    current[PulseMetricCPUTemp] = _temperature;
+    valid[PulseMetricCPU] = YES;
+    valid[PulseMetricRAM] = YES;
+    valid[PulseMetricNetwork] = YES;
+    valid[PulseMetricCPUTemp] = isfinite(_temperature);
+    const int battery = atomic_load_explicit(&_batteryLevel, memory_order_relaxed);
+    current[PulseMetricBattery] = battery;
+    valid[PulseMetricBattery] = battery >= 0;
 
-#pragma mark CPU / RAM
-
-- (void)_sampleCPUUsage {
-    natural_t numCPUs = 0;
-    processor_info_array_t cpuInfo = NULL;
-    mach_msg_type_number_t cpuInfoCount = 0;
-    kern_return_t kr = host_processor_info(PulseHostPort(), PROCESSOR_CPU_LOAD_INFO, &numCPUs, &cpuInfo, &cpuInfoCount);
-    if (kr != KERN_SUCCESS || !cpuInfo || numCPUs == 0) {
-        return;
-    }
-    natural_t usable = numCPUs > kPulseMaxCPUs ? kPulseMaxCPUs : numCPUs;
-
-    if (_hasPrevCPU && _prevCPUCount == usable) {
-        uint64_t busy = 0;
-        uint64_t total = 0;
-        for (natural_t i = 0; i < usable; i++) {
-            const integer_t *cpu = &cpuInfo[i * CPU_STATE_MAX];
-            const uint32_t *prev = &_prevCPU[i * CPU_STATE_MAX];
-            uint64_t dUser = (uint32_t)((uint32_t)cpu[CPU_STATE_USER] - prev[CPU_STATE_USER]);
-            uint64_t dSystem = (uint32_t)((uint32_t)cpu[CPU_STATE_SYSTEM] - prev[CPU_STATE_SYSTEM]);
-            uint64_t dNice = (uint32_t)((uint32_t)cpu[CPU_STATE_NICE] - prev[CPU_STATE_NICE]);
-            uint64_t dIdle = (uint32_t)((uint32_t)cpu[CPU_STATE_IDLE] - prev[CPU_STATE_IDLE]);
-            busy += dUser + dSystem + dNice;
-            total += dUser + dSystem + dNice + dIdle;
-        }
-        if (total > 0) {
-            double pct = (double)busy * 100.0 / (double)total;
-            _cpuPercent = fmin(fmax(pct, 0.0), 100.0);
-            _cpuValid = YES;
-        }
-    }
-    for (natural_t i = 0; i < usable; i++) {
-        for (int state = 0; state < CPU_STATE_MAX; state++) {
-            _prevCPU[i * CPU_STATE_MAX + state] = (uint32_t)cpuInfo[i * CPU_STATE_MAX + state];
-        }
-    }
-    _prevCPUCount = usable;
-    _hasPrevCPU = YES;
-
-    vm_deallocate(mach_task_self(), (vm_address_t)cpuInfo, cpuInfoCount * sizeof(integer_t));
-}
-
-- (void)_sampleRAMUsage {
-    vm_statistics64_data_t vmStats;
-    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
-    if (host_statistics64(PulseHostPort(), HOST_VM_INFO64, (host_info64_t)&vmStats, &count) != KERN_SUCCESS) {
-        return;
-    }
-    uint64_t total = PulseTotalMemoryBytes();
-    if (total == 0) {
-        return;
-    }
-    uint64_t usedPages = (uint64_t)vmStats.active_count + (uint64_t)vmStats.wire_count + (uint64_t)vmStats.compressor_page_count;
-    uint64_t usedBytes = usedPages * PulsePageSize();
-    if (usedBytes > total) {
-        usedBytes = total;
-    }
-    _ramPercent = (double)usedBytes * 100.0 / (double)total;
-    _ramValid = YES;
-}
-
-#pragma mark Network (getifaddrs)
-
-- (void)_sampleNetwork {
-    struct ifaddrs *list = NULL;
-    if (getifaddrs(&list) != 0 || !list) {
-        return;
-    }
-    PulseIfaceCounters current[kPulseMaxInterfaces];
-    NSUInteger currentCount = 0;
-    BOOL hasWiFi = NO;
-    BOOL hasCell = NO;
-
-    for (struct ifaddrs *ifa = list; ifa != NULL; ifa = ifa->ifa_next) {
-        if (!ifa->ifa_name || !ifa->ifa_addr) {
+    NSMutableDictionary<NSNumber *, NSString *> *values = [NSMutableDictionary dictionary];
+    NSMutableArray<NSString *> *cliLines = [NSMutableArray array];
+    for (PulseMetric i = 0; i < PulseMetricCount; i++) {
+        if (!_show[i]) {
             continue;
         }
-        BOOL isWiFi = (strncmp(ifa->ifa_name, "en", 2) == 0);
-        BOOL isCell = (strncmp(ifa->ifa_name, "pdp_ip", 6) == 0);
-        if (!isWiFi && !isCell) {
-            continue;
-        }
-        if ((ifa->ifa_flags & (IFF_UP | IFF_RUNNING)) != (IFF_UP | IFF_RUNNING)) {
-            continue;
-        }
-        sa_family_t family = ifa->ifa_addr->sa_family;
-        if (family == AF_LINK) {
-            if (ifa->ifa_data && currentCount < kPulseMaxInterfaces) {
-                const struct if_data *data = (const struct if_data *)ifa->ifa_data;
-                const struct sockaddr_dl *dl = (const struct sockaddr_dl *)ifa->ifa_addr;
-                current[currentCount].index = dl->sdl_index;
-                current[currentCount].inBytes = data->ifi_ibytes;
-                current[currentCount].outBytes = data->ifi_obytes;
-                currentCount++;
-            }
-        } else if (family == AF_INET) {
-            const struct sockaddr_in *sin = (const struct sockaddr_in *)ifa->ifa_addr;
-            uint32_t host = ntohl(sin->sin_addr.s_addr);
-            BOOL linkLocal = ((host & 0xFFFF0000u) == 0xA9FE0000u);   // 169.254.x.x
-            if (!linkLocal) {
-                if (isWiFi) hasWiFi = YES;
-                if (isCell) hasCell = YES;
-            }
-        } else if (family == AF_INET6 && isCell) {
-            hasCell = YES;
-        }
-    }
-    freeifaddrs(list);                              // never leaked, every path above falls through to here
-
-    _netStatus = hasWiFi ? PulseNetworkStatusWiFi : (hasCell ? PulseNetworkStatusCellular : PulseNetworkStatusOffline);
-
-    CFTimeInterval now = CACurrentMediaTime();
-    if (_netHasPrev) {
-        double dt = now - _netPrevTime;
-        if (dt > 0.05) {
-            uint64_t inDelta = 0;
-            uint64_t outDelta = 0;
-            for (NSUInteger i = 0; i < currentCount; i++) {
-                for (NSUInteger j = 0; j < _netPrevCount; j++) {
-                    if (_netPrev[j].index != current[i].index) {
-                        continue;
-                    }
-                    // if_data counters are 32-bit: modular subtraction handles a genuine wrap, a reset gives 0.
-                    uint32_t dIn = current[i].inBytes - _netPrev[j].inBytes;
-                    uint32_t dOut = current[i].outBytes - _netPrev[j].outBytes;
-                    if (current[i].inBytes < _netPrev[j].inBytes && _netPrev[j].inBytes < 0xC0000000u) dIn = 0;
-                    if (current[i].outBytes < _netPrev[j].outBytes && _netPrev[j].outBytes < 0xC0000000u) dOut = 0;
-                    inDelta += dIn;
-                    outDelta += dOut;
+        NSString *value = @"—";
+        if (valid[i]) {
+            switch (i) {
+                case PulseMetricFPS:
+                case PulseMetric1PercentLow:
+                case PulseMetric01PercentLow:
+                    value = [NSString stringWithFormat:@"%.0f", current[i]];
                     break;
-                }
+                case PulseMetricFrametime:
+                    value = [NSString stringWithFormat:@"%.1f ms", current[i]];
+                    break;
+                case PulseMetricCPU:
+                case PulseMetricRAM:
+                    value = [NSString stringWithFormat:@"%.0f%%", current[i]];
+                    break;
+                case PulseMetricNetwork:
+                    value = [NSString stringWithFormat:@"↓%@ ↑%@",
+                             PulseFormatSpeed(_download), PulseFormatSpeed(_upload)];
+                    break;
+                case PulseMetricBattery:
+                    value = [NSString stringWithFormat:@"%d%%", battery];
+                    break;
+                case PulseMetricCPUTemp:
+                    value = [NSString stringWithFormat:@"%.0f °C", current[i]];
+                    break;
+                default:
+                    break;
             }
-            _netDownBps = (double)inDelta / dt;
-            _netUpBps = (double)outDelta / dt;
-            _netValid = YES;
         }
+        values[@(i)] = value;
     }
-    memcpy(_netPrev, current, sizeof(PulseIfaceCounters) * currentCount);
-    _netPrevCount = currentCount;
-    _netPrevTime = now;
-    _netHasPrev = YES;
-}
 
-- (void)_schedulePingIfNeeded {
-    if (atomic_exchange(&_pingInFlight, true)) {
-        return;
+    NSMutableArray<NSString *> *line1 = [NSMutableArray arrayWithCapacity:4];
+    NSMutableArray<NSString *> *line2 = [NSMutableArray arrayWithCapacity:4];
+    if (_show[PulseMetricFPS]) {
+        [line1 addObject:[NSString stringWithFormat:@"FPS:%d",
+            (int)lround(valid[PulseMetricFPS] ? current[PulseMetricFPS] : 0.0)]];
     }
-    uint16_t sequence = ++_pingSequence;
-    BOOL useTCP = _pingUseTCP;
-    __weak typeof(self) weakSelf = self;
-    dispatch_async(_pingQueue, ^{
-        double rtt = useTCP ? PulseTCPConnectRTT() : PulseICMPPing(sequence);
-        BOOL switchToTCP = NO;
-        if (!useTCP && rtt <= -1.5) {               // ICMP sockets unavailable: try TCP once right away
-            rtt = PulseTCPConnectRTT();
-            switchToTCP = YES;
+    if (_show[PulseMetricFrametime]) {
+        [line1 addObject:[NSString stringWithFormat:@"FT:%.1f ms",
+            valid[PulseMetricFrametime] ? current[PulseMetricFrametime] : 0.0]];
+    }
+    if (_show[PulseMetricCPU]) {
+        [line1 addObject:[NSString stringWithFormat:@"CPU:%d%%", (int)lround(_cpu)]];
+    }
+    if (_show[PulseMetricRAM]) {
+        [line1 addObject:[NSString stringWithFormat:@"RAM:%d%%", (int)lround(_ram)]];
+    }
+    if (_show[PulseMetric1PercentLow]) {
+        [line2 addObject:[NSString stringWithFormat:@"1%% LOW:%d",
+            (int)lround(valid[PulseMetric1PercentLow] ? current[PulseMetric1PercentLow] : 0.0)]];
+    }
+    if (_show[PulseMetric01PercentLow]) {
+        [line2 addObject:[NSString stringWithFormat:@"0.1%% LOW:%d",
+            (int)lround(valid[PulseMetric01PercentLow] ? current[PulseMetric01PercentLow] : 0.0)]];
+    }
+    if (_show[PulseMetricBattery]) {
+        [line2 addObject:[NSString stringWithFormat:@"BAT:%d%%", valid[PulseMetricBattery] ? battery : 0]];
+    }
+    if (_show[PulseMetricCPUTemp]) {
+        NSString *temperature;
+        if (valid[PulseMetricCPUTemp]) {
+            temperature = [NSString stringWithFormat:@"%d°C", (int)lround(current[PulseMetricCPUTemp])];
+        } else {
+            switch (NSProcessInfo.processInfo.thermalState) {
+                case NSProcessInfoThermalStateNominal: temperature = @"THERMAL:NOMINAL"; break;
+                case NSProcessInfoThermalStateFair: temperature = @"THERMAL:FAIR"; break;
+                case NSProcessInfoThermalStateSerious: temperature = @"THERMAL:SERIOUS"; break;
+                case NSProcessInfoThermalStateCritical: temperature = @"THERMAL:CRITICAL"; break;
+            }
         }
+        [line2 addObject:temperature];
+    }
+    if (line1.count) {
+        [cliLines addObject:[line1 componentsJoinedByString:@"  "]];
+    }
+    if (line2.count) {
+        [cliLines addObject:[line2 componentsJoinedByString:@"  "]];
+    }
+    if (_show[PulseMetricNetwork]) {
+        [cliLines addObject:[NSString stringWithFormat:@"NET: ↓%@ ↑%@",
+            PulseFormatCLISpeed(_download), PulseFormatCLISpeed(_upload)]];
+    }
+
+    NSMutableDictionary<NSNumber *, id> *paths = [NSMutableDictionary dictionary];
+    for (PulseMetric i = 0; i < PulseMetricCount; i++) {
+        if (!_graphs[i]) {
+            continue;
+        }
+        if (valid[i]) {
+            PulseHistoryAdd(&_history[i], current[i]);
+        }
+        CGPathRef path = PulseCreateGraphPath(&_history[i], i);
+        if (path) {
+            paths[@(i)] = (__bridge id)path;
+            CGPathRelease(path);
+        }
+    }
+
+    PulseMetricUpdate *update = [[PulseMetricUpdate alloc] init];
+    update.values = values;
+    update.graphPaths = paths;
+    update.cliText = [cliLines componentsJoinedByString:@"\n"];
+    update.cliLineCount = cliLines.count;
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
         PulseMetrics *strongSelf = weakSelf;
-        if (!strongSelf) {
+        if (!strongSelf || !atomic_load_explicit(&strongSelf->_running, memory_order_relaxed)) {
             return;
         }
-        atomic_store(&strongSelf->_pingTenths, rtt >= 0.0 ? (int)lrint(rtt * 10.0) : -1);
-        if (switchToTCP) {
-            dispatch_async(strongSelf->_workQueue, ^{
-                [strongSelf _markTCPFallback];
-            });
+        PulseMetricsUpdateHandler handler = strongSelf.updateHandler;
+        if (handler) {
+            handler(update);
         }
-        atomic_store(&strongSelf->_pingInFlight, false);
     });
-}
-
-- (void)_markTCPFallback {
-    _pingUseTCP = YES;
-}
-
-#pragma mark Percentiles
-
-- (void)_computeLowStats {
-    CFTimeInterval now = CACurrentMediaTime();
-    NSUInteger count = 0;
-    os_unfair_lock_lock(&_frameLock);
-    for (NSUInteger i = 0; i < kPulseFrameRingCapacity; i++) {
-        CFTimeInterval timestamp = _ringTs[i];
-        if (timestamp > 0.0 && (now - timestamp) <= kPulseFrameWindowSeconds) {
-            _lowScratch[count++] = _ringMs[i];
-        }
-    }
-    os_unfair_lock_unlock(&_frameLock);
-
-    if (count == 0) {
-        _fps1LowValid = NO;
-        _fps01LowValid = NO;
-        return;
-    }
-    qsort(_lowScratch, count, sizeof(double), PulseCompareFrameDesc);
-
-    NSUInteger count1 = (NSUInteger)ceil((double)count * 0.01);
-    count1 = MIN(MAX(count1, (NSUInteger)1), count);
-    double sum1 = 0.0;
-    for (NSUInteger i = 0; i < count1; i++) sum1 += _lowScratch[i];
-    double avg1 = sum1 / (double)count1;
-    _fps1Low = avg1 > 0.0 ? 1000.0 / avg1 : 0.0;
-    _fps1LowValid = YES;
-
-    NSUInteger count01 = (NSUInteger)ceil((double)count * 0.001);
-    count01 = MIN(MAX(count01, (NSUInteger)1), count);
-    double sum01 = 0.0;
-    for (NSUInteger i = 0; i < count01; i++) sum01 += _lowScratch[i];
-    double avg01 = sum01 / (double)count01;
-    _fps01Low = avg01 > 0.0 ? 1000.0 / avg01 : 0.0;
-    _fps01LowValid = YES;
-}
-
-#pragma mark Tick (work queue)
-
-- (void)_tick {
-    if (!atomic_load(&_running)) {
-        return;
-    }
-    const uint32_t active = atomic_load(&_activeMask);
-    const NSUInteger tick = _tickCounter++;
-
-    // --- frame timing
-    os_unfair_lock_lock(&_frameLock);
-    if (_accumCount > 0 && _accumMs > 0.0) {
-        _currentFrameMs = _accumMs / (double)_accumCount;
-        _currentFPS = (double)_accumCount * 1000.0 / _accumMs;
-        _hasFrameSample = YES;
-    }
-    _accumMs = 0.0;
-    _accumCount = 0;
-    os_unfair_lock_unlock(&_frameLock);
-
-    if ((active & (PULSE_BIT(PulseMetricFPS1Low) | PULSE_BIT(PulseMetricFPS01Low))) && (tick % kPulseLowDivider) == 0) {
-        [self _computeLowStats];
-    }
-
-    // --- CPU / RAM
-    if (active & PULSE_BIT(PulseMetricCPU)) {
-        if ((tick % kPulseCPURAMDivider) == 0) [self _sampleCPUUsage];
-    } else {
-        _hasPrevCPU = NO;
-        _cpuValid = NO;
-    }
-    if ((active & PULSE_BIT(PulseMetricRAM)) && (tick % kPulseCPURAMDivider) == 0) {
-        [self _sampleRAMUsage];
-    }
-
-    // --- temperature
-    if ((active & PULSE_BIT(PulseMetricTemp)) && (tick % kPulseTempDivider) == 0) {
-        [self _sampleTemperature];
-    }
-
-    // --- network
-    BOOL wantNet = (active & (PULSE_BIT(PulseMetricNetDown) | PULSE_BIT(PulseMetricNetUp) | PULSE_BIT(PulseMetricPing))) != 0;
-    if (wantNet) {
-        if ((tick % kPulseNetDivider) == 0) [self _sampleNetwork];
-    } else {
-        _netHasPrev = NO;
-        _netValid = NO;
-    }
-
-    // --- ping (own queue, hard 1 s timeout, nothing waits for it)
-    if (active & PULSE_BIT(PulseMetricPing)) {
-        if ((tick % kPulsePingDivider) == 0) {
-            if (_netStatus == PulseNetworkStatusOffline) {
-                atomic_store(&_pingTenths, -1);
-            } else {
-                [self _schedulePingIfNeeded];
-            }
-        }
-    }
-
-    // --- battery fallback (only when UIDevice reports "unknown")
-    if ((active & PULSE_BIT(PulseMetricBattery)) && atomic_load(&_batteryTenths) < 0 && (tick % kPulseBatteryFallbackDivider) == 0) {
-        double pct = [self _readBatteryFromIOPS];
-        if (isfinite(pct)) {
-            atomic_store(&_batteryTenths, (int)lrint(fmin(fmax(pct, 0.0), 100.0) * 10.0));
-        }
-    }
-
-    // --- publish
-    double values[PulseMetricCount];
-    BOOL valid[PulseMetricCount];
-    memset(values, 0, sizeof(values));
-    memset(valid, 0, sizeof(valid));
-
-    values[PulseMetricFPS] = _currentFPS;                valid[PulseMetricFPS] = _hasFrameSample;
-    values[PulseMetricFrameTime] = _currentFrameMs;      valid[PulseMetricFrameTime] = _hasFrameSample;
-    values[PulseMetricFPS1Low] = _fps1Low;               valid[PulseMetricFPS1Low] = _fps1LowValid;
-    values[PulseMetricFPS01Low] = _fps01Low;             valid[PulseMetricFPS01Low] = _fps01LowValid;
-    values[PulseMetricCPU] = _cpuPercent;                valid[PulseMetricCPU] = _cpuValid;
-    values[PulseMetricRAM] = _ramPercent;                valid[PulseMetricRAM] = _ramValid;
-    values[PulseMetricTemp] = _tempCelsius;              valid[PulseMetricTemp] = _tempValid;
-    values[PulseMetricNetDown] = _netDownBps;            valid[PulseMetricNetDown] = _netValid;
-    values[PulseMetricNetUp] = _netUpBps;                valid[PulseMetricNetUp] = _netValid;
-    int battery = atomic_load(&_batteryTenths);
-    values[PulseMetricBattery] = battery >= 0 ? battery / 10.0 : 0.0;
-    valid[PulseMetricBattery] = battery >= 0;
-    int ping = atomic_load(&_pingTenths);
-    values[PulseMetricPing] = ping >= 0 ? ping / 10.0 : 0.0;
-    valid[PulseMetricPing] = ping >= 0;
-
-    id<PulseMetricsDelegate> delegate = self.delegate;
-    if (delegate) {
-        [delegate pulseMetrics:self didUpdateValues:values valid:valid networkStatus:_netStatus];
-    }
 }
 
 @end

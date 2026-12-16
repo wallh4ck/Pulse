@@ -1,19 +1,36 @@
 #import "PulseSettingsController.h"
+#import <Preferences/PSSpecifier.h>
 #import "PulseStore.h"
 
-@interface PulseSettingsController () {
-    NSTimeInterval _suppressReloadUntil;
-}
+@interface PulseSettingsController ()
+- (void)pulse_preferencesChanged;
 @end
+
+static void PulseSettingsReloadCallback(CFNotificationCenterRef center, void *observer,
+                                        CFStringRef name, const void *object, CFDictionaryRef userInfo) {
+    PulseSettingsController *controller = (__bridge PulseSettingsController *)observer;
+    __weak PulseSettingsController *weakController = controller;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [weakController pulse_preferencesChanged];
+    });
+}
 
 @implementation PulseSettingsController
 
 - (instancetype)init {
     self = [super init];
     if (self) {
-        [PulseStore addSettingsObserver:self];
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
+            (__bridge void *)self, PulseSettingsReloadCallback,
+            CFSTR("com.astro.pulse/ReloadPrefs"), NULL,
+            CFNotificationSuspensionBehaviorDeliverImmediately);
     }
     return self;
+}
+
+- (void)dealloc {
+    CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(),
+        (__bridge void *)self, CFSTR("com.astro.pulse/ReloadPrefs"), NULL);
 }
 
 - (void)viewDidLoad {
@@ -23,107 +40,43 @@
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    // Always show what is really on disk (another process may have changed it).
-    [[PulseStore sharedStore] reload];
-    [self reloadSpecifiers];
-}
-
-- (void)dealloc {
-    [PulseStore removeSettingsObserver:self];
+    [PulseStore.sharedStore reload];
+    if (_specifiers) {
+        [self reloadSpecifiers];
+    }
 }
 
 - (NSMutableArray *)specifiers {
     if (!_specifiers) {
         _specifiers = [self loadSpecifiersFromPlistName:@"Root"
                                                   target:self
-                                                  bundle:[NSBundle bundleForClass:[self class]]];
+                                                  bundle:[NSBundle bundleForClass:self.class]];
     }
     return _specifiers;
 }
 
 - (id)readPreferenceValue:(PSSpecifier *)specifier {
-    NSString *key = [specifier propertyForKey:@"key"];
-    if ([key isKindOfClass:[NSString class]] && key.length > 0) {
-        id value = [[PulseStore sharedStore] objectForKey:key];
-        if ([key isEqualToString:@"theme"]) {
-            if (![value isKindOfClass:[NSString class]] ||
-                (![value isEqualToString:@"dark"] &&
-                 ![value isEqualToString:@"light"] &&
-                 ![value isEqualToString:@"auto"] &&
-                 ![value isEqualToString:@"net_graph"])) {
-                value = @"auto";
-            }
-        } else if ([key isEqualToString:@"position"]) {
-            if (![value isKindOfClass:[NSString class]] ||
-                (![value isEqualToString:@"topLeft"] &&
-                 ![value isEqualToString:@"topCenter"] &&
-                 ![value isEqualToString:@"topRight"] &&
-                 ![value isEqualToString:@"bottomLeft"] &&
-                 ![value isEqualToString:@"bottomCenter"] &&
-                 ![value isEqualToString:@"bottomRight"] &&
-                 ![value isEqualToString:@"custom"])) {
-                value = @"topLeft";
-            }
-        }
-        if (value != nil) {
-            return value;
-        }
-    }
-    id defaultValue = [specifier propertyForKey:@"default"];
-    if (defaultValue != nil) {
-        return defaultValue;
+    if ([[specifier propertyForKey:@"key"] isEqualToString:@"enabled"]) {
+        return PulseStore.sharedStore.preferences[@"enabled"] ?: @YES;
     }
     return [super readPreferenceValue:specifier];
 }
 
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
-    _suppressReloadUntil = [NSDate timeIntervalSinceReferenceDate] + 0.3;
-    NSString *key = [specifier propertyForKey:@"key"];
-    if ([key isKindOfClass:[NSString class]] && key.length > 0) {
-        if ([value isKindOfClass:[NSString class]]) {   // tolerate "true"/"false" strings
-            if ([value isEqualToString:@"true"]) value = @YES;
-            else if ([value isEqualToString:@"false"]) value = @NO;
-        }
-        [[PulseStore sharedStore] setObject:value forKey:key];
-        return;
-    }
     [super setPreferenceValue:value specifier:specifier];
+    NSString *key = [specifier propertyForKey:@"key"];
+    if (key.length && value) {
+        [PulseStore writeValue:value forKey:key];
+    }
+    [PulseStore.sharedStore reload];
+    [PulseStore postReloadNotification];
 }
 
-- (void)pulseSettingsChanged {
-    if ([NSDate timeIntervalSinceReferenceDate] < _suppressReloadUntil) {
-        return;
-    }
-    [[PulseStore sharedStore] reload];
+- (void)pulse_preferencesChanged {
+    [PulseStore.sharedStore reload];
     if (self.isViewLoaded) {
         [self reloadSpecifiers];
     }
-}
-
-- (void)resetPosition {
-    PulseStore *store = [PulseStore sharedStore];
-    _suppressReloadUntil = [NSDate timeIntervalSinceReferenceDate] + 0.3;
-    [store setObject:@"topLeft" forKey:@"position"];
-    [store setFloat:0.5f forKey:@"customX"];
-    [store setFloat:0.5f forKey:@"customY"];
-    [store setFloat:1.0f forKey:@"scale"];
-    [self reloadSpecifiers];
-}
-
-- (void)resetPosition:(id)sender {
-    (void)sender;
-    [self resetPosition];
-}
-
-- (void)resetSettings {
-    _suppressReloadUntil = [NSDate timeIntervalSinceReferenceDate] + 0.3;
-    [[PulseStore sharedStore] resetToDefaults];
-    [self reloadSpecifiers];
-}
-
-- (void)resetSettings:(id)sender {
-    (void)sender;
-    [self resetSettings];
 }
 
 @end

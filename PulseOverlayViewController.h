@@ -1,13 +1,10 @@
 #import <UIKit/UIKit.h>
-#import "PulseMetrics.h"
+
+NS_ASSUME_NONNULL_BEGIN
 
 @interface PulseOverlayViewController : UIViewController
-
-@property (nonatomic, strong, readonly) UIView *panelView;
-
-- (void)setOverlayActive:(BOOL)active;
-- (void)applySettings;
-- (void)refreshEnabledState;
-- (void)refreshLayout;
-
+@property (nonatomic, assign, getter=isActive) BOOL active;
+- (void)applyPreferences:(NSDictionary<NSString *, id> *)preferences;
 @end
+
+NS_ASSUME_NONNULL_END

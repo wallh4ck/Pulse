@@ -1,6 +1,6 @@
 Package: com.astro.pulse
 Name: Pulse
-Version: 1.0.0
+Version: 1.1.0
 Architecture: iphoneos-arm64
 Description: Lightweight system metrics overlay (FPS, CPU, RAM, temperature, network, ping) with a Control Center toggle, Preferences and a CS:GO-style net_graph mode.
 Maintainer: ASTRO RnD

@@ -2,1077 +2,122 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>PreferenceSpecifiers</key>
-	<array>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>footerText</key>
-			<string>Publisher: ASTRO RnD. Glassmorphism system metrics overlay. Toggle it on or off with the Pulse button in Control Center; changes apply instantly, without restarting apps or showing notifications.</string>
-			<key>label</key>
-			<string>Pulse</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>enabled_cell</string>
-			<key>key</key>
-			<string>enabled</string>
-			<key>label</key>
-			<string>Show overlay</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>resetPosition</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>resetPosition_cell</string>
-			<key>label</key>
-			<string>Reset position</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>resetSettings</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>resetSettings_cell</string>
-			<key>label</key>
-			<string>Reset all settings</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>footerText</key>
-			<string>Net Graph: CS:GO-style monospace text at the bottom of the screen (FPS, CPU, RAM, temperature, network speed, ping) with no background, blur or borders. Touches pass through it.</string>
-			<key>label</key>
-			<string>Appearance</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkCell</string>
-			<key>default</key>
-			<string>auto</string>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>detail</key>
-			<string>PulseThemeController</string>
-			<key>id</key>
-			<string>theme_cell</string>
-			<key>key</key>
-			<string>theme</string>
-			<key>label</key>
-			<string>Color scheme</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>footerText</key>
-			<string>Top Left / Top Mid / Top Right / Down Left / Down Mid / Down Right respect iPhone X safe areas. In Custom mode the panel can be dragged with a finger, and its X/Y position can also be set with the sliders below.</string>
-			<key>label</key>
-			<string>Position and scale</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkListCell</string>
-			<key>default</key>
-			<string>topLeft</string>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>detail</key>
-			<string>PSListItemsController</string>
-			<key>get</key>
-			<string>readPreferenceValue:</string>
-			<key>id</key>
-			<string>position_cell</string>
-			<key>key</key>
-			<string>position</string>
-			<key>label</key>
-			<string>Panel position</string>
-			<key>set</key>
-			<string>setPreferenceValue:specifier:</string>
-			<key>validTitles</key>
-			<array>
-				<string>Top Left</string>
-				<string>Top Mid</string>
-				<string>Top Right</string>
-				<string>Down Left</string>
-				<string>Down Mid</string>
-				<string>Down Right</string>
-				<string>Custom</string>
-			</array>
-			<key>validValues</key>
-			<array>
-				<string>topLeft</string>
-				<string>topCenter</string>
-				<string>topRight</string>
-				<string>bottomLeft</string>
-				<string>bottomCenter</string>
-				<string>bottomRight</string>
-				<string>custom</string>
-			</array>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Custom X</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>0.5</real>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>customX_cell</string>
-			<key>isContinuous</key>
-			<true/>
-			<key>key</key>
-			<string>customX</string>
-			<key>label</key>
-			<string>Custom X — horizontal position, 0.0–1.0</string>
-			<key>max</key>
-			<real>1.0</real>
-			<key>min</key>
-			<real>0.0</real>
-			<key>showValue</key>
-			<true/>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Custom Y</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>0.5</real>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>customY_cell</string>
-			<key>isContinuous</key>
-			<true/>
-			<key>key</key>
-			<string>customY</string>
-			<key>label</key>
-			<string>Custom Y — vertical position, 0.0–1.0</string>
-			<key>max</key>
-			<real>1.0</real>
-			<key>min</key>
-			<real>0.0</real>
-			<key>showValue</key>
-			<true/>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Panel scale</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>1.0</real>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>scale_cell</string>
-			<key>isContinuous</key>
-			<true/>
-			<key>key</key>
-			<string>scale</string>
-			<key>label</key>
-			<string>Panel scale, 0.5–1.2</string>
-			<key>max</key>
-			<real>1.2</real>
-			<key>min</key>
-			<real>0.5</real>
-			<key>showValue</key>
-			<true/>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>FPS</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showFPS_cell</string>
-			<key>key</key>
-			<string>showFPS</string>
-			<key>label</key>
-			<string>Show FPS</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphFPS_cell</string>
-			<key>key</key>
-			<string>graphFPS</string>
-			<key>label</key>
-			<string>30s graph for FPS</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>CPU Temp</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showTemp_cell</string>
-			<key>key</key>
-			<string>showTemp</string>
-			<key>label</key>
-			<string>Show CPU Temp</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphTemp_cell</string>
-			<key>key</key>
-			<string>graphTemp</string>
-			<key>label</key>
-			<string>30s graph for CPU Temp</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>RAM</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showRAM_cell</string>
-			<key>key</key>
-			<string>showRAM</string>
-			<key>label</key>
-			<string>Show RAM</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphRAM_cell</string>
-			<key>key</key>
-			<string>graphRAM</string>
-			<key>label</key>
-			<string>30s graph for RAM</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>CPU</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showCPU_cell</string>
-			<key>key</key>
-			<string>showCPU</string>
-			<key>label</key>
-			<string>Show CPU</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphCPU_cell</string>
-			<key>key</key>
-			<string>graphCPU</string>
-			<key>label</key>
-			<string>30s graph for CPU</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Frame Time</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showFrameTime_cell</string>
-			<key>key</key>
-			<string>showFrameTime</string>
-			<key>label</key>
-			<string>Show Frame Time</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphFrameTime_cell</string>
-			<key>key</key>
-			<string>graphFrameTime</string>
-			<key>label</key>
-			<string>30s graph for Frame Time</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>FPS 1% Low</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showFPS1Low_cell</string>
-			<key>key</key>
-			<string>showFPS1Low</string>
-			<key>label</key>
-			<string>Show FPS 1% Low</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphFPS1Low_cell</string>
-			<key>key</key>
-			<string>graphFPS1Low</string>
-			<key>label</key>
-			<string>30s graph for FPS 1% Low</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>FPS 0.1% Low</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showFPS01Low_cell</string>
-			<key>key</key>
-			<string>showFPS01Low</string>
-			<key>label</key>
-			<string>Show FPS 0.1% Low</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphFPS01Low_cell</string>
-			<key>key</key>
-			<string>graphFPS01Low</string>
-			<key>label</key>
-			<string>30s graph for FPS 0.1% Low</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Battery</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showBattery_cell</string>
-			<key>key</key>
-			<string>showBattery</string>
-			<key>label</key>
-			<string>Show Battery</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphBattery_cell</string>
-			<key>key</key>
-			<string>graphBattery</string>
-			<key>label</key>
-			<string>30s graph for Battery</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Network Download</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showNetDown_cell</string>
-			<key>key</key>
-			<string>showNetDown</string>
-			<key>label</key>
-			<string>Show Network Download</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphNetDown_cell</string>
-			<key>key</key>
-			<string>graphNetDown</string>
-			<key>label</key>
-			<string>30s graph for Network Download</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Network Upload</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showNetUp_cell</string>
-			<key>key</key>
-			<string>showNetUp</string>
-			<key>label</key>
-			<string>Show Network Upload</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphNetUp_cell</string>
-			<key>key</key>
-			<string>graphNetUp</string>
-			<key>label</key>
-			<string>30s graph for Network Upload</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Ping</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showPing_cell</string>
-			<key>key</key>
-			<string>showPing</string>
-			<key>label</key>
-			<string>Show Ping</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphPing_cell</string>
-			<key>key</key>
-			<string>graphPing</string>
-			<key>label</key>
-			<string>30s graph for Ping</string>
-		</dict>
-	</array>
+	<key>title</key><string>Pulse</string>
 	<key>items</key>
 	<array>
+		<dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>General</string></dict>
 		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>footerText</key>
-			<string>Publisher: ASTRO RnD. Glassmorphism system metrics overlay. Toggle it on or off with the Pulse button in Control Center; changes apply instantly, without restarting apps or showing notifications.</string>
-			<key>label</key>
-			<string>Pulse</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>enabled</string><key>default</key><true/>
+			<key>label</key><string>Enable Pulse</string><key>defaults</key><string>com.astro.pulse</string>
+			<key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>enabled_cell</string>
-			<key>key</key>
-			<string>enabled</string>
-			<key>label</key>
-			<string>Show overlay</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>cliMode</string><key>default</key><false/>
+			<key>label</key><string>CLI Mode (Bottom-Mid Text Only)</string><key>defaults</key><string>com.astro.pulse</string>
+			<key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
+		</dict>
+
+		<dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Appearance &amp; Position</string></dict>
+		<dict>
+			<key>cell</key><string>PSSliderCell</string><key>key</key><string>overlayScale</string><key>default</key><real>1.0</real>
+			<key>min</key><real>0.3</real><key>max</key><real>1.5</real><key>showValue</key><true/><key>isContinuous</key><true/>
+			<key>label</key><string>Overlay Scale</string><key>defaults</key><string>com.astro.pulse</string>
+			<key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>action</key>
-			<string>resetPosition</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>resetPosition_cell</string>
-			<key>label</key>
-			<string>Reset position</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>resetSettings</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>resetSettings_cell</string>
-			<key>label</key>
-			<string>Reset all settings</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Appearance</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkListCell</string>
-			<key>default</key>
-			<string>auto</string>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>detail</key>
-			<string>PSListItemsController</string>
-			<key>get</key>
-			<string>readPreferenceValue:</string>
-			<key>id</key>
-			<string>theme_cell</string>
-			<key>key</key>
-			<string>theme</string>
-			<key>label</key>
-			<string>Color scheme</string>
-			<key>set</key>
-			<string>setPreferenceValue:specifier:</string>
+			<key>cell</key><string>PSLinkListCell</string><key>detail</key><string>PSListItemsController</string>
+			<key>key</key><string>overlayPosition</string><key>default</key><string>top_left</string>
+			<key>label</key><string>Overlay Position</string><key>defaults</key><string>com.astro.pulse</string>
+			<key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 			<key>validTitles</key>
 			<array>
-				<string>Dark</string>
-				<string>Light</string>
-				<string>Auto</string>
+				<string>Custom (Draggable)</string><string>Top Left</string><string>Top Mid</string><string>Top Right</string>
+				<string>Bottom Left</string><string>Bottom Mid</string><string>Bottom Right</string>
 			</array>
 			<key>validValues</key>
 			<array>
-				<string>dark</string>
-				<string>light</string>
-				<string>auto</string>
+				<string>custom</string><string>top_left</string><string>top_mid</string><string>top_right</string>
+				<string>bottom_left</string><string>bottom_mid</string><string>bottom_right</string>
 			</array>
 		</dict>
+
+		<dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Performance Metrics</string></dict>
 		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>footerText</key>
-			<string>Top Left / Top Mid / Top Right / Down Left / Down Mid / Down Right respect iPhone X safe areas. In Custom mode the panel can be dragged with a finger, and its X/Y position can also be set with the sliders below.</string>
-			<key>label</key>
-			<string>Position and scale</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>showFPS</string><key>default</key><true/>
+			<key>label</key><string>FPS</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSLinkListCell</string>
-			<key>default</key>
-			<string>topLeft</string>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>detail</key>
-			<string>PSListItemsController</string>
-			<key>get</key>
-			<string>readPreferenceValue:</string>
-			<key>id</key>
-			<string>position_cell</string>
-			<key>key</key>
-			<string>position</string>
-			<key>label</key>
-			<string>Panel position</string>
-			<key>set</key>
-			<string>setPreferenceValue:specifier:</string>
-			<key>validTitles</key>
-			<array>
-				<string>Top Left</string>
-				<string>Top Mid</string>
-				<string>Top Right</string>
-				<string>Down Left</string>
-				<string>Down Mid</string>
-				<string>Down Right</string>
-				<string>Custom</string>
-			</array>
-			<key>validValues</key>
-			<array>
-				<string>topLeft</string>
-				<string>topCenter</string>
-				<string>topRight</string>
-				<string>bottomLeft</string>
-				<string>bottomCenter</string>
-				<string>bottomRight</string>
-				<string>custom</string>
-			</array>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>showFrametime</string><key>default</key><true/>
+			<key>label</key><string>Frametime</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Custom X</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>show1PercentLow</string><key>default</key><true/>
+			<key>label</key><string>1% Low</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>0.5</real>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>customX_cell</string>
-			<key>isContinuous</key>
-			<true/>
-			<key>key</key>
-			<string>customX</string>
-			<key>label</key>
-			<string>Custom X — horizontal position, 0.0–1.0</string>
-			<key>max</key>
-			<real>1.0</real>
-			<key>min</key>
-			<real>0.0</real>
-			<key>showValue</key>
-			<true/>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>show01PercentLow</string><key>default</key><true/>
+			<key>label</key><string>0.1% Low</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
+		</dict>
+
+		<dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>System &amp; Network Telemetry</string></dict>
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>showCPU</string><key>default</key><true/>
+			<key>label</key><string>CPU Load %</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Custom Y</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>showRAM</string><key>default</key><true/>
+			<key>label</key><string>RAM Load %</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>0.5</real>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>customY_cell</string>
-			<key>isContinuous</key>
-			<true/>
-			<key>key</key>
-			<string>customY</string>
-			<key>label</key>
-			<string>Custom Y — vertical position, 0.0–1.0</string>
-			<key>max</key>
-			<real>1.0</real>
-			<key>min</key>
-			<real>0.0</real>
-			<key>showValue</key>
-			<true/>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>showNetwork</string><key>default</key><true/>
+			<key>label</key><string>Network Stats</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Panel scale</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>showBattery</string><key>default</key><true/>
+			<key>label</key><string>Battery %</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>1.0</real>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>scale_cell</string>
-			<key>isContinuous</key>
-			<true/>
-			<key>key</key>
-			<string>scale</string>
-			<key>label</key>
-			<string>Panel scale, 0.5–1.2</string>
-			<key>max</key>
-			<real>1.2</real>
-			<key>min</key>
-			<real>0.5</real>
-			<key>showValue</key>
-			<true/>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>showCPUTemp</string><key>default</key><true/>
+			<key>label</key><string>CPU Temp °C</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
+		</dict>
+
+		<dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>30-Second Graphs (Standard UI Only)</string></dict>
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>graphFPS</string><key>default</key><false/>
+			<key>label</key><string>FPS — 30s Graph</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>FPS</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>graphFrametime</string><key>default</key><false/>
+			<key>label</key><string>Frametime — 30s Graph</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showFPS_cell</string>
-			<key>key</key>
-			<string>showFPS</string>
-			<key>label</key>
-			<string>Show FPS</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>graph1PercentLow</string><key>default</key><false/>
+			<key>label</key><string>1% Low — 30s Graph</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphFPS_cell</string>
-			<key>key</key>
-			<string>graphFPS</string>
-			<key>label</key>
-			<string>30s graph for FPS</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>graph01PercentLow</string><key>default</key><false/>
+			<key>label</key><string>0.1% Low — 30s Graph</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>CPU Temp</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>graphCPU</string><key>default</key><false/>
+			<key>label</key><string>CPU — 30s Graph</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showTemp_cell</string>
-			<key>key</key>
-			<string>showTemp</string>
-			<key>label</key>
-			<string>Show CPU Temp</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>graphRAM</string><key>default</key><false/>
+			<key>label</key><string>RAM — 30s Graph</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphTemp_cell</string>
-			<key>key</key>
-			<string>graphTemp</string>
-			<key>label</key>
-			<string>30s graph for CPU Temp</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>graphNetwork</string><key>default</key><false/>
+			<key>label</key><string>Network — 30s Graph</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>RAM</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>graphBattery</string><key>default</key><false/>
+			<key>label</key><string>Battery — 30s Graph</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showRAM_cell</string>
-			<key>key</key>
-			<string>showRAM</string>
-			<key>label</key>
-			<string>Show RAM</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphRAM_cell</string>
-			<key>key</key>
-			<string>graphRAM</string>
-			<key>label</key>
-			<string>30s graph for RAM</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>CPU</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showCPU_cell</string>
-			<key>key</key>
-			<string>showCPU</string>
-			<key>label</key>
-			<string>Show CPU</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphCPU_cell</string>
-			<key>key</key>
-			<string>graphCPU</string>
-			<key>label</key>
-			<string>30s graph for CPU</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Frame Time</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showFrameTime_cell</string>
-			<key>key</key>
-			<string>showFrameTime</string>
-			<key>label</key>
-			<string>Show Frame Time</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphFrameTime_cell</string>
-			<key>key</key>
-			<string>graphFrameTime</string>
-			<key>label</key>
-			<string>30s graph for Frame Time</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>FPS 1% Low</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showFPS1Low_cell</string>
-			<key>key</key>
-			<string>showFPS1Low</string>
-			<key>label</key>
-			<string>Show FPS 1% Low</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphFPS1Low_cell</string>
-			<key>key</key>
-			<string>graphFPS1Low</string>
-			<key>label</key>
-			<string>30s graph for FPS 1% Low</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>FPS 0.1% Low</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showFPS01Low_cell</string>
-			<key>key</key>
-			<string>showFPS01Low</string>
-			<key>label</key>
-			<string>Show FPS 0.1% Low</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphFPS01Low_cell</string>
-			<key>key</key>
-			<string>graphFPS01Low</string>
-			<key>label</key>
-			<string>30s graph for FPS 0.1% Low</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Battery</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>showBattery_cell</string>
-			<key>key</key>
-			<string>showBattery</string>
-			<key>label</key>
-			<string>Show Battery</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.pulse</string>
-			<key>id</key>
-			<string>graphBattery_cell</string>
-			<key>key</key>
-			<string>graphBattery</string>
-			<key>label</key>
-			<string>30s graph for Battery</string>
+			<key>cell</key><string>PSSwitchCell</string><key>key</key><string>graphCPUTemp</string><key>default</key><false/>
+			<key>label</key><string>CPU Temp — 30s Graph</string><key>defaults</key><string>com.astro.pulse</string><key>PostNotification</key><string>com.astro.pulse/ReloadPrefs</string>
 		</dict>
 	</array>
-	<key>title</key>
-	<string>Pulse</string>
 </dict>
 </plist>

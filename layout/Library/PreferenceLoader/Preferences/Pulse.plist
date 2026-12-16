@@ -4,18 +4,12 @@
 <dict>
 	<key>entry</key>
 	<dict>
-		<key>bundle</key>
-		<string>PulsePrefs</string>
-		<key>bundlePath</key>
-		<string>/var/jb/Library/PreferenceBundles/PulsePrefs.bundle</string>
-		<key>cell</key>
-		<string>PSLinkCell</string>
-		<key>detail</key>
-		<string>PulseSettingsController</string>
-		<key>isController</key>
-		<true/>
-		<key>label</key>
-		<string>Pulse</string>
+		<key>bundle</key><string>PulsePrefs</string>
+		<key>bundlePath</key><string>/var/jb/Library/PreferenceBundles/PulsePrefs.bundle</string>
+		<key>cell</key><string>PSLinkCell</string>
+		<key>detail</key><string>PulseSettingsController</string>
+		<key>isController</key><true/>
+		<key>label</key><string>Pulse</string>
 	</dict>
 </dict>
 </plist>
