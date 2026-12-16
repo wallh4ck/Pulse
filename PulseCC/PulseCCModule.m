@@ -15,6 +15,26 @@ static void PulseCCReloadCallback(CFNotificationCenterRef center, void *observer
     });
 }
 
+
+@interface PulseCCSettingsCell : UITableViewCell
+@end
+@implementation PulseCCSettingsCell
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
+    self = [super initWithStyle:style reuseIdentifier:identifier];
+    if (self) {
+        self.textLabel.text = @"Pulse";
+        UIImage *icon = [UIImage imageNamed:@"icon" inBundle:[NSBundle bundleForClass:self.class] compatibleWithTraitCollection:nil];
+        self.imageView.image = icon;
+        self.imageView.contentMode = UIViewContentModeScaleAspectFit;
+    }
+    return self;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    self.imageView.bounds = CGRectMake(0, 0, 30, 30);
+}
+@end
+
 @implementation PulseCCModule
 
 - (instancetype)init {
@@ -55,6 +75,8 @@ static void PulseCCReloadCallback(CFNotificationCenterRef center, void *observer
     [self refreshState];
 }
 
+- (Class)settingsCellClass { return [PulseCCSettingsCell class]; }
+
 - (UIImage *)pulseSymbolNamed:(NSString *)name {
     static UIImageSymbolConfiguration *configuration;
     static dispatch_once_t onceToken;
@@ -88,3 +110,4 @@ static void PulseCCReloadCallback(CFNotificationCenterRef center, void *observer
 }
 
 @end
+
