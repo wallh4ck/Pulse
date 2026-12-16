@@ -16,40 +16,6 @@ static void PulseCCReloadCallback(CFNotificationCenterRef center, void *observer
 }
 
 
-@interface PulseCCSettingsCell : UITableViewCell
-@end
-@interface PulseCCSettingsViewController : UITableViewController
-@end
-@implementation PulseCCSettingsViewController
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    self.tableView.rowHeight = 48.0;
-}
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return 1; }
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    PulseCCSettingsCell *cell = [[PulseCCSettingsCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
-    cell.selectionStyle = UITableViewCellSelectionStyleNone;
-    return cell;
-}
-@end
-
-@implementation PulseCCSettingsCell
-- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
-    self = [super initWithStyle:style reuseIdentifier:identifier];
-    if (self) {
-        self.textLabel.text = @"Pulse";
-        UIImage *icon = [UIImage imageNamed:@"icon" inBundle:[NSBundle bundleForClass:self.class] compatibleWithTraitCollection:nil];
-        self.imageView.image = icon;
-        self.imageView.contentMode = UIViewContentModeScaleAspectFit;
-    }
-    return self;
-}
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    self.imageView.bounds = CGRectMake(0, 0, 30, 30);
-}
-@end
-
 @implementation PulseCCModule
 
 - (instancetype)init {
@@ -89,18 +55,6 @@ static void PulseCCReloadCallback(CFNotificationCenterRef center, void *observer
 - (void)pulse_preferencesChanged {
     [self refreshState];
 }
-
-- (Class)settingsCellClass { return [PulseCCSettingsCell class]; }
-- (Class)customSettingsViewControllerClass { return [PulseCCSettingsViewController class]; }
-- (Class)settingsViewControllerClass { return [PulseCCSettingsViewController class]; }
-
-- (UIImage *)settingsIcon {
-    return [UIImage imageNamed:@"icon" inBundle:[NSBundle bundleForClass:self.class] compatibleWithTraitCollection:nil];
-}
-
-- (UIImage *)settingsCellIcon { return [self settingsIcon]; }
-- (UIImage *)moduleIcon { return [self settingsIcon]; }
-- (UIImage *)smallIcon { return [self settingsIcon]; }
 
 - (UIImage *)pulseSymbolNamed:(NSString *)name {
     static UIImageSymbolConfiguration *configuration;
