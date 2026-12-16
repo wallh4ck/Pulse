@@ -121,8 +121,6 @@ static void PulseEnsureOverlay(void) {
         [[PulseStore sharedStore] reload];
         [controller refreshEnabledState];
 
-        BOOL enabled = [[PulseStore sharedStore] boolForKey:@"enabled"];
-        NSLog(@"[Pulse] overlay host ready bundle=%@ enabled=%d", [NSBundle mainBundle].bundleIdentifier ?: @"?", enabled ? 1 : 0);
     });
 }
 

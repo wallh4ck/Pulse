@@ -7,7 +7,7 @@ include $(THEOS)/makefiles/common.mk
 TWEAK_NAME = Pulse
 Pulse_FILES = Tweak.x PulseOverlayWindow.m PulseOverlayViewController.m PulseSparklineView.m PulseMetrics.m Shared/PulseStore.m
 Pulse_FRAMEWORKS = UIKit Foundation QuartzCore IOKit
-Pulse_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR)/Shared
+Pulse_CFLAGS = -fobjc-arc -O2 -I$(THEOS_PROJECT_DIR)/Shared
 
 BUNDLE_NAME = PulsePrefs PulseCC
 

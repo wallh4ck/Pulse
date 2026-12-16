@@ -42,7 +42,8 @@
             if (![value isKindOfClass:[NSString class]] ||
                 (![value isEqualToString:@"dark"] &&
                  ![value isEqualToString:@"light"] &&
-                 ![value isEqualToString:@"auto"])) {
+                 ![value isEqualToString:@"auto"] &&
+                 ![value isEqualToString:@"net_graph"])) {
                 value = @"auto";
             }
         } else if ([key isEqualToString:@"position"]) {

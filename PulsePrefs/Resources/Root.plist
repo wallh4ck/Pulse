@@ -53,6 +53,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Net Graph: CS:GO-style monospace text at the bottom of the screen (FPS, CPU, RAM, temperature, network speed, ping) with no background, blur or borders. Touches pass through it.</string>
 			<key>label</key>
 			<string>Appearance</string>
 		</dict>
@@ -80,12 +82,14 @@
 				<string>Dark</string>
 				<string>Light</string>
 				<string>Auto</string>
+				<string>Net Graph</string>
 			</array>
 			<key>validValues</key>
 			<array>
 				<string>dark</string>
 				<string>light</string>
 				<string>auto</string>
+				<string>net_graph</string>
 			</array>
 		</dict>
 		<dict>
@@ -158,7 +162,7 @@
 			<key>label</key>
 			<string>Custom X — horizontal position, 0.0–1.0</string>
 			<key>max</key>
-			<real>1</real>
+			<real>1.0</real>
 			<key>min</key>
 			<real>0.0</real>
 			<key>showValue</key>
@@ -186,7 +190,7 @@
 			<key>label</key>
 			<string>Custom Y — vertical position, 0.0–1.0</string>
 			<key>max</key>
-			<real>1</real>
+			<real>1.0</real>
 			<key>min</key>
 			<real>0.0</real>
 			<key>showValue</key>
@@ -202,7 +206,7 @@
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>1</real>
+			<real>1.0</real>
 			<key>defaults</key>
 			<string>com.astro.pulse</string>
 			<key>id</key>
@@ -492,6 +496,108 @@
 			<key>label</key>
 			<string>30s graph for Battery</string>
 		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Network Download</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.astro.pulse</string>
+			<key>id</key>
+			<string>showNetDown_cell</string>
+			<key>key</key>
+			<string>showNetDown</string>
+			<key>label</key>
+			<string>Show Network Download</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.astro.pulse</string>
+			<key>id</key>
+			<string>graphNetDown_cell</string>
+			<key>key</key>
+			<string>graphNetDown</string>
+			<key>label</key>
+			<string>30s graph for Network Download</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Network Upload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.astro.pulse</string>
+			<key>id</key>
+			<string>showNetUp_cell</string>
+			<key>key</key>
+			<string>showNetUp</string>
+			<key>label</key>
+			<string>Show Network Upload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.astro.pulse</string>
+			<key>id</key>
+			<string>graphNetUp_cell</string>
+			<key>key</key>
+			<string>graphNetUp</string>
+			<key>label</key>
+			<string>30s graph for Network Upload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Ping</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.astro.pulse</string>
+			<key>id</key>
+			<string>showPing_cell</string>
+			<key>key</key>
+			<string>showPing</string>
+			<key>label</key>
+			<string>Show Ping</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.astro.pulse</string>
+			<key>id</key>
+			<string>graphPing_cell</string>
+			<key>key</key>
+			<string>graphPing</string>
+			<key>label</key>
+			<string>30s graph for Ping</string>
+		</dict>
 	</array>
 	<key>items</key>
 	<array>
@@ -649,7 +755,7 @@
 			<key>label</key>
 			<string>Custom X — horizontal position, 0.0–1.0</string>
 			<key>max</key>
-			<real>1</real>
+			<real>1.0</real>
 			<key>min</key>
 			<real>0.0</real>
 			<key>showValue</key>
@@ -677,7 +783,7 @@
 			<key>label</key>
 			<string>Custom Y — vertical position, 0.0–1.0</string>
 			<key>max</key>
-			<real>1</real>
+			<real>1.0</real>
 			<key>min</key>
 			<real>0.0</real>
 			<key>showValue</key>
@@ -693,7 +799,7 @@
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>1</real>
+			<real>1.0</real>
 			<key>defaults</key>
 			<string>com.astro.pulse</string>
 			<key>id</key>

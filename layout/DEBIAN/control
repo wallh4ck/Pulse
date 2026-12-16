@@ -1,9 +1,0 @@
-Package: com.astro.pulse
-Name: Pulse
-Description: Glassmorphism system metrics overlay with a Control Center toggle and Preferences settings.
-Maintainer: ASTRO RnD
-Author: ASTRO RnD
-Section: Tweaks
-Depends: mobilesubstrate
-Architecture: iphoneos-arm64
-Version: 1.0.0

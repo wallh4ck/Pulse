@@ -32,6 +32,12 @@ static NSDictionary *PulseDefaultSettingsInternal(void) {
             @"graphFPS01Low": @YES,
             @"showBattery": @YES,
             @"graphBattery": @YES,
+            @"showNetDown": @YES,
+            @"graphNetDown": @NO,
+            @"showNetUp": @YES,
+            @"graphNetUp": @NO,
+            @"showPing": @YES,
+            @"graphPing": @NO,
         };
     });
     return defaults;
