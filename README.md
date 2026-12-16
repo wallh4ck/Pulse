@@ -1,52 +1,79 @@
-# Pulse
+<div align="center">
+  <img src="https://capsule-render.vercel.app/api?type=soft&color=0:0d1117,100:0a2540&height=230&section=header&text=Pulse&fontSize=86&fontColor=ffffff&animation=fadeIn&fontAlignY=40&desc=SYSTEM%20METRICS%20HUD%20FOR%20ROOTLESS%20iOS&descSize=19&descAlignY=63&descColor=79c0ff" alt="Pulse — System Metrics HUD for rootless iOS" width="100%" />
 
-**Pulse** is a minimalist system-metrics HUD for rootless jailbroken iPhones. Hosted entirely inside SpringBoard, its high-level transparent window renders over the Home Screen, Lock Screen, Notification Center, apps, and games without injecting the telemetry engine into every app process.
+  <p>
+    <strong>Your iPhone's vital signs. One elegant overlay.</strong><br />
+    <sub>Minimalist real-time telemetry, hosted directly inside SpringBoard.</sub>
+  </p>
 
-- **Bundle ID:** `com.astro.pulse`
-- **Publisher:** ASTRO RnD
-- **Version:** 1.1.0 (`v1.1.0`)
-- **Platform:** iOS rootless (`/var/jb`), arm64
+  <a href="https://github.com/wallh4ck/Pulse/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/RELEASE-v1.1.0-0d1117?style=for-the-badge&labelColor=161b22&color=0a2540" alt="Version 1.1.0" /></a>
+  <img src="https://img.shields.io/badge/PLATFORM-ROOTLESS_iOS-0d1117?style=for-the-badge&logo=apple&logoColor=79c0ff&labelColor=161b22" alt="Rootless iOS" />
+  <img src="https://img.shields.io/badge/ARCH-arm64-0d1117?style=for-the-badge&labelColor=161b22&color=0a2540" alt="arm64" />
 
-## Features
+  <br /><br />
 
-### Minimalist iOS 16 Dark Material HUD
+  <a href="https://github.com/wallh4ck/Pulse/releases/latest"><strong>Download</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#installation"><strong>Installation</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#building-from-source"><strong>Build from source</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/wallh4ck/Pulse/issues"><strong>Issues</strong></a>
+</div>
 
-- Full architectural recode from glassmorphism to a lightweight iOS 16 Dark Material card.
-- No `UIVisualEffectView`, live blur, Auto Layout, or `drawRect:` rendering overhead.
-- Fixed monospaced metrics, safe-area-aware positioning, crisp scaled text, and touch pass-through.
-- SpringBoard-hosted `UIWindow` at `UIWindowLevelStatusBar + 500` with iOS 13+ `UIWindowScene` support.
-- Seven overlay positions: draggable **Custom** with persistent coordinates plus six screen presets.
-- GPU-composited scaling from **0.3× to 1.5×**.
+<br />
 
-### Nine live metrics with optional 30s graphs
+## Meet Pulse
 
-Every metric has an independent visibility toggle and a separate 30-second graph toggle.
+**Pulse** is a lightweight system-metrics HUD for rootless jailbroken iPhones. A high-level transparent window renders above the Home Screen, Lock Screen, Notification Center, apps, and games — while the telemetry engine remains hosted in **SpringBoard**, without injection into every app process.
+
+<table>
+  <tr>
+    <td width="33%">
+      <h3>Live</h3>
+      <p>Nine real-time metrics with optional 30-second graphs and independent visibility controls.</p>
+    </td>
+    <td width="33%">
+      <h3>Lightweight</h3>
+      <p>No live blur, Auto Layout, or <code>drawRect:</code> rendering. Built to stay out of the frame budget.</p>
+    </td>
+    <td width="33%">
+      <h3>Native</h3>
+      <p>Control Center toggle, Settings pane, and instant live synchronization without a respring.</p>
+    </td>
+  </tr>
+</table>
+
+## Everything at a glance
 
 | Metric | Source |
-| --- | --- |
+| :--- | :--- |
 | **FPS** | `CADisplayLink` frame timing |
 | **Frametime** | Frame duration in milliseconds |
-| **1% Low FPS** | Slowest 1% of a 1000-frame C ring buffer |
-| **0.1% Low FPS** | Slowest 0.1% of a 1000-frame C ring buffer |
+| **1% Low FPS** | Slowest 1% of a preallocated 1000-frame C ring buffer |
+| **0.1% Low FPS** | Slowest 0.1% of a preallocated 1000-frame C ring buffer |
 | **CPU** | `host_processor_info` deltas |
 | **RAM** | `host_statistics64` memory statistics |
-| **Network DL/UL** | `getifaddrs()` deltas for active `en0` / `pdp_ip0` interfaces |
+| **Network DL / UL** | `getifaddrs()` deltas for active `en0` / `pdp_ip0` interfaces |
 | **Battery** | Cached `UIDevice` battery level |
-| **CPU Temp** | `IOHIDEventSystemClient` thermal sensors with thermal-state fallback |
+| **CPU temperature** | `IOHIDEventSystemClient` thermal sensors with thermal-state fallback |
 
-Graphs use fixed 30-second circular histories and GPU-composited `CAShapeLayer` sparklines. Paths are built on the background metrics queue, never in `drawRect:`.
+Every metric has an **independent visibility toggle** and a separate **30-second graph toggle**. Disabled metrics do not query their underlying hardware APIs.
 
-### Performance architecture
+## Two modes. Zero clutter.
 
-- Zero-allocation `CADisplayLink` hot path: raw C arithmetic and a preallocated lock-free C ring buffer.
-- One serial `QOS_CLASS_UTILITY` queue for sensor polling, fast low-FPS selection, formatting, and graph paths.
-- On-demand hardware queries: disabled metrics do not call their underlying APIs.
-- Dirty-checking prevents unchanged values from triggering UIKit work.
+### Dark Material HUD
+
+A crisp iOS 16-inspired card with fixed monospaced metrics, safe-area-aware positioning, touch pass-through, and GPU-composited `CAShapeLayer` sparklines.
+
+- Seven overlay positions: six presets plus draggable **Custom** coordinates.
+- Smooth scaling from **0.3× to 1.5×**.
 - Statically cached fonts, colors, and layer attributes.
+- No `UIVisualEffectView`, live blur, Auto Layout, or `drawRect:` overhead.
 
-### Three-line CLI Mode
+### CLI Mode
 
-A UI-less `net_graph`-style mode anchored at bottom-mid above the Home Bar:
+A minimal three-line `net_graph`-style readout above the Home Bar — no card, border, or graphs.
 
 ```text
 FPS:120  FT:8.3 ms  CPU:12%  RAM:64%
@@ -54,61 +81,77 @@ FPS:120  FT:8.3 ms  CPU:12%  RAM:64%
 NET: ↓512 KB/s ↑1.4 MB/s
 ```
 
-CLI Mode uses centered Menlo text with a dark shadow, transparent background, no border, and no graphs. Every individual metric toggle is respected; empty lines are omitted. Network throughput switches automatically from KB/s to MB/s.
+CLI Mode respects every individual metric toggle, omits empty lines, and automatically switches network throughput between KB/s and MB/s.
 
-### Control Center and Settings live sync
-
-- Native **PulseCC** `CCUIToggleModule` for instant enable/disable.
-- Grouped **PulsePrefs** pane in the system Settings app.
-- Immediate synchronization between SpringBoard, Settings, and Control Center through `com.astro.pulse/ReloadPrefs` Darwin notifications.
-- Bulletproof rootless/rootful preference loading through CFPreferences plus direct plist reads and atomic writes.
-- All settings apply live without a respring.
-
-## Project structure
+## Engineered for the hot path
 
 ```text
-Pulse/
-├── Makefile                              # Theos tweak and subprojects (rootless)
-├── control                               # Package metadata
-├── Pulse.plist                           # SpringBoard-only MobileSubstrate filter
-├── Tweak.x                               # Global window lifecycle and Darwin reloads
-├── PulseOverlayWindow.{h,m}              # Selective touch-pass-through UIWindow
-├── PulseOverlayViewController.{h,m}      # Dark Material UI, CLI, scale, position, drag
-├── PulseMetrics.{h,m}                    # Frame timing, sensors, formatting, graph histories
-├── PulseSparklineView.{h,m}              # CAShapeLayer sparkline renderer
-├── Shared/
-│   └── PulseStore.{h,m}                  # Shared preferences and atomic persistence
-├── PulseCC/
-│   ├── Makefile
-│   ├── PulseCCModule.m
-│   └── Resources/Info.plist
-├── PulsePrefs/
-│   ├── Makefile
-│   ├── PulseSettingsController.{h,m}
-│   ├── PulseThemeController.{h,m}
-│   └── Resources/
-│       ├── Info.plist
-│       └── Root.plist
-└── layout/
-    └── Library/PreferenceLoader/Preferences/Pulse.plist
+CADisplayLink ──► C ring buffer ──► Serial utility queue ──► Dirty checking ──► UIKit
+                     │                      │
+                     └─ zero allocation     └─ sensors · formatting · graph paths
 ```
 
-The project uses Objective-C/Logos, UIKit, QuartzCore, and IOKit. There are no third-party runtime dependencies beyond the jailbreak environment (MobileSubstrate/ElleKit).
+- **Zero-allocation frame path:** raw C arithmetic and a preallocated lock-free ring buffer.
+- **Background work:** sensor polling, low-FPS selection, formatting, and graph paths run on one serial `QOS_CLASS_UTILITY` queue.
+- **On-demand queries:** disabled metrics consume no underlying sensor calls.
+- **Dirty checking:** unchanged values never trigger redundant UIKit work.
+- **GPU-composited graphs:** fixed 30-second circular histories rendered with `CAShapeLayer`.
 
-## Building
+## Native integration
+
+| Component | Role |
+| :--- | :--- |
+| **Pulse** | SpringBoard-hosted overlay using iOS 13+ `UIWindowScene` support at `UIWindowLevelStatusBar + 500` |
+| **PulseCC** | Native `CCUIToggleModule` for instant enable/disable from Control Center |
+| **PulsePrefs** | Grouped Settings pane with immediate preference synchronization |
+| **PulseStore** | Rootless/rootful preference loading through CFPreferences, direct plist reads, and atomic writes |
+
+`com.astro.pulse/ReloadPrefs` Darwin notifications keep SpringBoard, Settings, and Control Center in sync. **All settings apply live — no respring required.**
+
+## Installation
+
+### 1. Download
+
+Get the latest `com.astro.pulse_1.1.0_iphoneos-arm64.deb` from [**Releases**](https://github.com/wallh4ck/Pulse/releases/latest).
+
+### 2. Install
+
+**Sileo / Filza:** transfer the `.deb` to your device, install it, then reload SpringBoard.
+
+<details>
+<summary><strong>Or install over SSH with dpkg</strong></summary>
+
+<br />
+
+```sh
+scp com.astro.pulse_1.1.0_iphoneos-arm64.deb mobile@<iphone-ip>:/tmp/
+ssh mobile@<iphone-ip>
+echo reset | sudo -S /var/jb/usr/bin/dpkg -i /tmp/com.astro.pulse_1.1.0_iphoneos-arm64.deb
+echo reset | sudo -S /var/jb/usr/bin/sbreload
+```
+
+</details>
+
+### 3. Make it yours
+
+1. Open **Settings → Pulse** and choose metrics, graphs, mode, position, and scale.
+2. Add the **Pulse** toggle in **Settings → Control Center**.
+3. Toggle Pulse — the HUD appears immediately.
+
+> **Compatibility:** rootless iOS (`/var/jb`), arm64. Requires a jailbreak environment with MobileSubstrate or ElleKit.
+
+## Building from source
 
 ### Requirements
 
 - [Theos](https://theos.dev/) with rootless package support and an iPhoneOS SDK
 - LLVM / Clang toolchain for iOS arm64
-- `ldid` for arm64 code signing
-- GNU Make and Theos `dm.pl` packaging support
-
-### Release build
+- `ldid`, GNU Make, and Theos `dm.pl` packaging support
 
 ```sh
-export THEOS="$HOME/theos"
+git clone https://github.com/wallh4ck/Pulse.git
 cd Pulse
+export THEOS="$HOME/theos"
 make clean package FINALPACKAGE=1
 ```
 
@@ -118,40 +161,68 @@ The release package is written to:
 packages/com.astro.pulse_1.1.0_iphoneos-arm64.deb
 ```
 
-Build directories (`.theos/`, `obj/`, `packages/`), `.deb` files, and `.DS_Store` are ignored by Git.
+<details>
+<summary><strong>Project structure</strong></summary>
 
-## Installation
+<br />
 
-### Via `dpkg` over SSH
-
-```sh
-scp packages/com.astro.pulse_1.1.0_iphoneos-arm64.deb mobile@<iphone-ip>:/tmp/
-ssh mobile@<iphone-ip>
-echo reset | sudo -S /var/jb/usr/bin/dpkg -i /tmp/com.astro.pulse_1.1.0_iphoneos-arm64.deb
-echo reset | sudo -S /var/jb/usr/bin/sbreload
+```text
+Pulse/
+├── Makefile                              # Theos tweak and subprojects
+├── control                               # Package metadata
+├── Pulse.plist                           # SpringBoard-only substrate filter
+├── Tweak.x                               # Window lifecycle and Darwin reloads
+├── PulseOverlayWindow.{h,m}              # Selective touch-pass-through UIWindow
+├── PulseOverlayViewController.{h,m}      # HUD, CLI, scale, position, and drag
+├── PulseMetrics.{h,m}                    # Timing, sensors, formatting, histories
+├── PulseSparklineView.{h,m}              # CAShapeLayer sparkline renderer
+├── Shared/
+│   └── PulseStore.{h,m}                  # Preferences and atomic persistence
+├── PulseCC/                              # Control Center module
+├── PulsePrefs/                           # Settings preference bundle
+└── layout/                               # PreferenceLoader registration
 ```
 
-### Via Sileo / Filza
+</details>
 
-Transfer the `.deb` to the device and install it with Sileo or Filza, then reload SpringBoard.
+<details>
+<summary><strong>Installed paths</strong></summary>
 
-After installation:
+<br />
 
-1. Open **Settings → Pulse** to configure metrics, graphs, mode, position, and scale.
-2. Add the **Pulse** toggle in **Settings → Control Center**.
-3. Toggle Pulse from Control Center; the global HUD appears immediately.
+```text
+/var/jb/Library/MobileSubstrate/DynamicLibraries/Pulse.dylib
+/var/jb/Library/PreferenceBundles/PulsePrefs.bundle
+/var/jb/Library/ControlCenter/Bundles/PulseCC.bundle
+/var/jb/Library/PreferenceLoader/Preferences/Pulse.plist
+```
 
-Installed rootless paths:
+</details>
 
-- `/var/jb/Library/MobileSubstrate/DynamicLibraries/Pulse.dylib`
-- `/var/jb/Library/PreferenceBundles/PulsePrefs.bundle`
-- `/var/jb/Library/ControlCenter/Bundles/PulseCC.bundle`
-- `/var/jb/Library/PreferenceLoader/Preferences/Pulse.plist`
+## Built with
 
-## Release
+<p>
+  <img src="https://img.shields.io/badge/Objective--C-438EFF?style=flat-square&logo=apple&logoColor=white" alt="Objective-C" />
+  <img src="https://img.shields.io/badge/Logos-8b949e?style=flat-square" alt="Logos" />
+  <img src="https://img.shields.io/badge/C-A8B9CC?style=flat-square&logo=c&logoColor=0d1117" alt="C" />
+  <img src="https://img.shields.io/badge/UIKit-2396F3?style=flat-square&logo=apple&logoColor=white" alt="UIKit" />
+  <img src="https://img.shields.io/badge/QuartzCore-58a6ff?style=flat-square&logo=apple&logoColor=white" alt="QuartzCore" />
+  <img src="https://img.shields.io/badge/IOKit-79c0ff?style=flat-square&logo=apple&logoColor=0d1117" alt="IOKit" />
+  <img src="https://img.shields.io/badge/Theos-0d1117?style=flat-square&logo=gnubash&logoColor=79c0ff" alt="Theos" />
+</p>
 
-- Version: **1.1.0**
-- Git tag: **`v1.1.0`**
-- Release title: **Pulse 1.1.0 — Full Recode**
-- Release asset: `com.astro.pulse_1.1.0_iphoneos-arm64.deb`
-- Repository: `https://github.com/wallh4ck/Pulse`
+Pulse has no third-party runtime dependencies beyond the jailbreak environment.
+
+<br />
+
+<div align="center">
+  <p>
+    <strong>ASTRO RnD</strong><br />
+    <sub>Designed by <a href="https://github.com/wallh4ck">wallh4ck</a> · Feedback & contact: <a href="https://t.me/aimskype">@aimskype</a></sub>
+  </p>
+  <a href="https://github.com/wallh4ck/Pulse/releases/latest"><strong>Download Pulse</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/wallh4ck/Pulse/issues/new"><strong>Report an issue</strong></a>
+</div>
+
+<img src="https://capsule-render.vercel.app/api?type=soft&color=0:0a2540,100:0d1117&height=80&section=footer" alt="" width="100%" />
