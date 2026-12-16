@@ -262,6 +262,7 @@ static UIFont *PulseNetGraphFont(CGFloat size) {
         row.userInteractionEnabled = NO;
 
         UILabel *title = [[UILabel alloc] initWithFrame:CGRectZero];
+        title.text = [NSString stringWithFormat:@"%@:", kPulseMetricTitles[i]];
         title.font = font;
         title.numberOfLines = 1;
         title.lineBreakMode = NSLineBreakByClipping;
@@ -517,7 +518,9 @@ static UIFont *PulseNetGraphFont(CGFloat size) {
     if (!_panelView) (void)self.view;
     if (!_panelView) return;
 
-    NSString *theme = [_store stringForKey:@"theme"] ?: @"auto";
+    NSString *theme = [[_store stringForKey:@"theme"] ?: @"auto" stringByTrimmingCharactersInSet:
+                       [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([theme isEqualToString:@"netgraph"] || [theme isEqualToString:@"Net Graph"]) theme = @"net_graph";
     NSString *position = [_store stringForKey:@"position"] ?: @"topLeft";
     CGFloat scale = [_store floatForKey:@"scale"];
     if (!isfinite(scale) || scale < 0.5) scale = 0.5;

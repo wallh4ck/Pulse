@@ -47,8 +47,14 @@ NSDictionary *PulseDefaultSettings(void) {
     return PulseDefaultSettingsInternal();
 }
 
+// NOTE: /var/mobile is NOT part of the rootless prefix. Wrapping this path in ROOT_PATH_NS() made the
+// tweak read/write /var/jb/var/mobile/... while Preferences UI wrote to the real domain, so settings
+// (including the net_graph theme) were never applied. Always use the plain data-partition path.
+static NSString * const kPulsePreferencesPlist = @"/var/mobile/Library/Preferences/com.astro.pulse.plist";
+static NSString * const kPulseLegacyPreferencesPlist = @"/var/jb/var/mobile/Library/Preferences/com.astro.pulse.plist";
+
 NSString *PulsePreferencesPath(void) {
-    return ROOT_PATH_NS(@"/var/mobile/Library/Preferences/com.astro.pulse.plist");
+    return kPulsePreferencesPlist;
 }
 
 static void PulseSettingsChangedCallback(CFNotificationCenterRef center,
@@ -118,6 +124,10 @@ static void PulseSettingsChangedCallback(CFNotificationCenterRef center,
     NSMutableDictionary *result = [NSMutableDictionary dictionaryWithDictionary:PulseDefaultSettingsInternal()];
     NSString *path = PulsePreferencesPath();
     NSDictionary *disk = [NSDictionary dictionaryWithContentsOfFile:path];
+    if (![disk isKindOfClass:[NSDictionary class]]) {
+        // one-time migration from the bogus rootless-prefixed location written by older builds
+        disk = [NSDictionary dictionaryWithContentsOfFile:kPulseLegacyPreferencesPlist];
+    }
     if ([disk isKindOfClass:[NSDictionary class]]) {
         [result addEntriesFromDictionary:disk];
     }
