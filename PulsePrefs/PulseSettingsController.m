@@ -8,71 +8,60 @@
 
 @implementation PulseBannerView
 
+- (UILabel *)labelWithText:(NSString *)text font:(UIFont *)font color:(UIColor *)color {
+    UILabel *label = [[UILabel alloc] init];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    label.text = text;
+    label.font = font;
+    label.textColor = color;
+    label.adjustsFontSizeToFitWidth = YES;
+    label.minimumScaleFactor = 0.75;
+    [self addSubview:label];
+    return label;
+}
+
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (!self) return nil;
-
     self.clipsToBounds = YES;
-    self.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
     CAGradientLayer *gradient = [CAGradientLayer layer];
-    gradient.colors = @[
-        (__bridge id)[UIColor colorWithRed:0.02 green:0.04 blue:0.08 alpha:1.0].CGColor,
-        (__bridge id)[UIColor colorWithRed:0.02 green:0.20 blue:0.32 alpha:1.0].CGColor
-    ];
+    gradient.name = @"PulseGradient";
+    gradient.colors = @[(__bridge id)[UIColor colorWithRed:0.02 green:0.04 blue:0.08 alpha:1.0].CGColor,
+                        (__bridge id)[UIColor colorWithRed:0.02 green:0.20 blue:0.32 alpha:1.0].CGColor];
     gradient.startPoint = CGPointMake(0.0, 0.0);
     gradient.endPoint = CGPointMake(1.0, 1.0);
     [self.layer insertSublayer:gradient atIndex:0];
 
-    UIView *monogram = [[UIView alloc] initWithFrame:CGRectMake(24.0, 22.0, 42.0, 42.0)];
-    monogram.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
-    monogram.layer.cornerRadius = 13.0;
-    monogram.layer.borderWidth = 0.5;
-    monogram.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
-    [self addSubview:monogram];
-
+    UIView *icon = [[UIView alloc] init];
+    icon.translatesAutoresizingMaskIntoConstraints = NO;
+    icon.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
+    icon.layer.cornerRadius = 13.0;
+    icon.layer.borderWidth = 0.5;
+    icon.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
+    [self addSubview:icon];
     CAShapeLayer *wave = [CAShapeLayer layer];
     UIBezierPath *path = [UIBezierPath bezierPath];
-    [path moveToPoint:CGPointMake(7.0, 22.0)];
-    [path addLineToPoint:CGPointMake(13.0, 22.0)];
-    [path addLineToPoint:CGPointMake(17.0, 12.0)];
-    [path addLineToPoint:CGPointMake(23.0, 31.0)];
-    [path addLineToPoint:CGPointMake(28.0, 18.0)];
-    [path addLineToPoint:CGPointMake(35.0, 18.0)];
-    wave.path = path.CGPath;
-    wave.strokeColor = [UIColor colorWithRed:0.35 green:0.82 blue:1.0 alpha:1.0].CGColor;
-    wave.fillColor = UIColor.clearColor.CGColor;
-    wave.lineWidth = 2.0;
-    wave.lineCap = kCALineCapRound;
-    wave.lineJoin = kCALineJoinRound;
-    [monogram.layer addSublayer:wave];
+    [path moveToPoint:CGPointMake(7, 22)]; [path addLineToPoint:CGPointMake(13, 22)];
+    [path addLineToPoint:CGPointMake(17, 12)]; [path addLineToPoint:CGPointMake(23, 31)];
+    [path addLineToPoint:CGPointMake(28, 18)]; [path addLineToPoint:CGPointMake(35, 18)];
+    wave.path = path.CGPath; wave.strokeColor = [UIColor colorWithRed:0.35 green:0.82 blue:1.0 alpha:1.0].CGColor;
+    wave.fillColor = UIColor.clearColor.CGColor; wave.lineWidth = 2.0;
+    wave.lineCap = kCALineCapRound; wave.lineJoin = kCALineJoinRound;
+    [icon.layer addSublayer:wave];
 
-    UILabel *eyebrow = [[UILabel alloc] initWithFrame:CGRectMake(78.0, 26.0, frame.size.width - 102.0, 16.0)];
-    eyebrow.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    eyebrow.text = @"ASTRO RnD  /  SYSTEM TELEMETRY";
-    eyebrow.font = [UIFont monospacedDigitSystemFontOfSize:10.0 weight:UIFontWeightSemibold];
-    eyebrow.textColor = [UIColor colorWithRed:0.48 green:0.75 blue:0.94 alpha:1.0];
-    [self addSubview:eyebrow];
-
-    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(23.0, 72.0, frame.size.width - 46.0, 43.0)];
-    title.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    title.text = @"Pulse";
-    title.font = [UIFont systemFontOfSize:38.0 weight:UIFontWeightBold];
-    title.textColor = UIColor.whiteColor;
-    [self addSubview:title];
-
-    UILabel *subtitle = [[UILabel alloc] initWithFrame:CGRectMake(24.0, 119.0, frame.size.width - 48.0, 20.0)];
-    subtitle.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    subtitle.text = @"Your iPhone's vital signs. One elegant overlay.";
-    subtitle.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightMedium];
-    subtitle.textColor = [UIColor colorWithWhite:0.88 alpha:0.88];
-    [self addSubview:subtitle];
-
-    UILabel *version = [[UILabel alloc] initWithFrame:CGRectMake(24.0, 147.0, frame.size.width - 48.0, 15.0)];
-    version.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    version.text = @"VERSION 1.1.1   •   ROOTLESS iOS   •   ARM64";
-    version.font = [UIFont monospacedDigitSystemFontOfSize:10.0 weight:UIFontWeightMedium];
-    version.textColor = [UIColor colorWithWhite:0.70 alpha:0.80];
-    [self addSubview:version];
+    UILabel *eyebrow = [self labelWithText:@"ASTRO RnD  /  SYSTEM TELEMETRY" font:[UIFont monospacedDigitSystemFontOfSize:10 weight:UIFontWeightSemibold] color:[UIColor colorWithRed:0.48 green:0.75 blue:0.94 alpha:1.0]];
+    UILabel *title = [self labelWithText:@"Pulse" font:[UIFont systemFontOfSize:38 weight:UIFontWeightBold] color:UIColor.whiteColor];
+    UILabel *subtitle = [self labelWithText:@"Your iPhone's vital signs. One elegant overlay." font:[UIFont systemFontOfSize:13 weight:UIFontWeightMedium] color:[UIColor colorWithWhite:0.88 alpha:0.88]];
+    UILabel *version = [self labelWithText:@"VERSION 1.1.1  •  ROOTLESS iOS  •  ARM64" font:[UIFont monospacedDigitSystemFontOfSize:10 weight:UIFontWeightMedium] color:[UIColor colorWithWhite:0.70 alpha:0.80]];
+    UILayoutGuide *safe = self.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [icon.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:20], [icon.topAnchor constraintEqualToAnchor:safe.topAnchor constant:20], [icon.widthAnchor constraintEqualToConstant:42], [icon.heightAnchor constraintEqualToConstant:42],
+        [eyebrow.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:12], [eyebrow.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-16], [eyebrow.centerYAnchor constraintEqualToAnchor:icon.centerYAnchor],
+        [title.leadingAnchor constraintEqualToAnchor:icon.leadingAnchor], [title.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-20], [title.topAnchor constraintEqualToAnchor:icon.bottomAnchor constant:8], [title.heightAnchor constraintEqualToConstant:46],
+        [subtitle.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [subtitle.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:3],
+        [version.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [version.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [version.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:8], [version.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-15]
+    ]];
     return self;
 }
 
@@ -80,7 +69,6 @@
     [super layoutSubviews];
     self.layer.sublayers.firstObject.frame = self.bounds;
 }
-
 @end
 
 @interface PulseSettingsController ()
@@ -120,16 +108,19 @@ static void PulseSettingsReloadCallback(CFNotificationCenterRef center, void *ob
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
     self.table.backgroundColor = UIColor.systemGroupedBackgroundColor;
     self.table.tintColor = [UIColor colorWithRed:0.10 green:0.62 blue:0.90 alpha:1.0];
-    self.table.tableHeaderView = [[PulseBannerView alloc] initWithFrame:CGRectMake(0.0, 0.0, CGRectGetWidth(self.view.bounds), 178.0)];
 }
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
-    UIView *banner = self.table.tableHeaderView;
-    CGFloat width = CGRectGetWidth(self.table.bounds);
-    if (banner && width > 0.0 && CGRectGetWidth(banner.frame) != width) {
-        banner.frame = CGRectMake(0.0, 0.0, width, 178.0);
-        self.table.tableHeaderView = banner;
+    if (!self.table.tableHeaderView) {
+        PulseBannerView *header = [[PulseBannerView alloc] initWithFrame:CGRectZero];
+        self.table.tableHeaderView = header;
+        [NSLayoutConstraint activateConstraints:@[
+            [header.widthAnchor constraintEqualToAnchor:self.table.widthAnchor],
+            [header.heightAnchor constraintEqualToConstant:184.0]
+        ]];
+        [header setNeedsLayout];
+        [header layoutIfNeeded];
     }
 }
 
