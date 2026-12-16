@@ -18,6 +18,21 @@ static void PulseCCReloadCallback(CFNotificationCenterRef center, void *observer
 
 @interface PulseCCSettingsCell : UITableViewCell
 @end
+@interface PulseCCSettingsViewController : UITableViewController
+@end
+@implementation PulseCCSettingsViewController
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.tableView.rowHeight = 48.0;
+}
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return 1; }
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    PulseCCSettingsCell *cell = [[PulseCCSettingsCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    return cell;
+}
+@end
+
 @implementation PulseCCSettingsCell
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
     self = [super initWithStyle:style reuseIdentifier:identifier];
@@ -76,6 +91,8 @@ static void PulseCCReloadCallback(CFNotificationCenterRef center, void *observer
 }
 
 - (Class)settingsCellClass { return [PulseCCSettingsCell class]; }
+- (Class)customSettingsViewControllerClass { return [PulseCCSettingsViewController class]; }
+- (Class)settingsViewControllerClass { return [PulseCCSettingsViewController class]; }
 
 - (UIImage *)settingsIcon {
     return [UIImage imageNamed:@"icon" inBundle:[NSBundle bundleForClass:self.class] compatibleWithTraitCollection:nil];
