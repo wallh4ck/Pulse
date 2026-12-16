@@ -60,37 +60,19 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSLinkListCell</string>
+			<string>PSLinkCell</string>
 			<key>default</key>
 			<string>auto</string>
 			<key>defaults</key>
 			<string>com.astro.pulse</string>
 			<key>detail</key>
-			<string>PSListItemsController</string>
-			<key>get</key>
-			<string>readPreferenceValue:</string>
+			<string>PulseThemeController</string>
 			<key>id</key>
 			<string>theme_cell</string>
 			<key>key</key>
 			<string>theme</string>
 			<key>label</key>
 			<string>Color scheme</string>
-			<key>set</key>
-			<string>setPreferenceValue:specifier:</string>
-			<key>validTitles</key>
-			<array>
-				<string>Dark</string>
-				<string>Light</string>
-				<string>Auto</string>
-				<string>Net Graph</string>
-			</array>
-			<key>validValues</key>
-			<array>
-				<string>dark</string>
-				<string>light</string>
-				<string>auto</string>
-				<string>net_graph</string>
-			</array>
 		</dict>
 		<dict>
 			<key>cell</key>

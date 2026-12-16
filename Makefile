@@ -11,7 +11,7 @@ Pulse_CFLAGS = -fobjc-arc -O2 -I$(THEOS_PROJECT_DIR)/Shared
 
 BUNDLE_NAME = PulsePrefs PulseCC
 
-PulsePrefs_FILES = PulsePrefs/PulseSettingsController.m Shared/PulseStore.m
+PulsePrefs_FILES = PulsePrefs/PulseSettingsController.m PulsePrefs/PulseThemeController.m Shared/PulseStore.m
 PulsePrefs_FRAMEWORKS = UIKit Foundation
 PulsePrefs_PRIVATE_FRAMEWORKS = Preferences
 PulsePrefs_INSTALL_PATH = /Library/PreferenceBundles
