@@ -126,8 +126,8 @@ Get the latest `com.astro.pulse_1.1.0_iphoneos-arm64.deb` from [**Releases**](ht
 ```sh
 scp com.astro.pulse_1.1.0_iphoneos-arm64.deb mobile@<iphone-ip>:/tmp/
 ssh mobile@<iphone-ip>
-echo reset | sudo -S /var/jb/usr/bin/dpkg -i /tmp/com.astro.pulse_1.1.0_iphoneos-arm64.deb
-echo reset | sudo -S /var/jb/usr/bin/sbreload
+sudo /var/jb/usr/bin/dpkg -i /tmp/com.astro.pulse_1.1.0_iphoneos-arm64.deb
+sudo /var/jb/usr/bin/sbreload
 ```
 
 </details>
