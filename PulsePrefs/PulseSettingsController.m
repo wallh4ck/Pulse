@@ -21,6 +21,13 @@
     self.title = @"Pulse";
 }
 
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    // Always show what is really on disk (another process may have changed it).
+    [[PulseStore sharedStore] reload];
+    [self reloadSpecifiers];
+}
+
 - (void)dealloc {
     [PulseStore removeSettingsObserver:self];
 }
@@ -73,6 +80,10 @@
     _suppressReloadUntil = [NSDate timeIntervalSinceReferenceDate] + 0.3;
     NSString *key = [specifier propertyForKey:@"key"];
     if ([key isKindOfClass:[NSString class]] && key.length > 0) {
+        if ([value isKindOfClass:[NSString class]]) {   // tolerate "true"/"false" strings
+            if ([value isEqualToString:@"true"]) value = @YES;
+            else if ([value isEqualToString:@"false"]) value = @NO;
+        }
         [[PulseStore sharedStore] setObject:value forKey:key];
         return;
     }

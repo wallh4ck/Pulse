@@ -29,6 +29,17 @@ static NSString * const kPulseMetricTitles[PulseMetricCount] = {
     @"Ping"
 };
 
+static NSString * const kPulseNetGraphTitles[PulseMetricCount] = {
+    @"FPS", @"TEMP", @"RAM", @"CPU", @"FRM", @"1%L", @".1%L", @"BAT", @"DL", @"UL", @"PING"
+};
+
+// Net Graph prints segments in this order: frame rate, frame time, percentiles, load, network.
+static const NSUInteger kPulseNetGraphOrder[PulseMetricCount] = {
+    PulseMetricFPS, PulseMetricFrameTime, PulseMetricFPS1Low, PulseMetricFPS01Low,
+    PulseMetricCPU, PulseMetricRAM, PulseMetricTemp, PulseMetricBattery,
+    PulseMetricNetDown, PulseMetricNetUp, PulseMetricPing
+};
+
 static NSString * const kPulseShowKeys[PulseMetricCount] = {
     @"showFPS", @"showTemp", @"showRAM", @"showCPU", @"showFrameTime",
     @"showFPS1Low", @"showFPS01Low", @"showBattery",
@@ -157,6 +168,7 @@ static UIFont *PulseNetGraphFont(CGFloat size) {
 
     UILabel *_netGraphLabel;
     UIView *_netGraphContainer;
+    NSArray<NSString *> *_netGraphParts;
 
     PulseHistory _histories[PulseMetricCount];
     double _latestValues[PulseMetricCount];
@@ -389,62 +401,76 @@ static UIFont *PulseNetGraphFont(CGFloat size) {
     UIEdgeInsets safe = self.view.safeAreaInsets;
 
     CGFloat sideInset = MAX(safe.left, 4.0) + 6.0;
-    CGFloat available = bounds.size.width - sideInset * 2.0;
-    NSString *text = _netGraphLabel.text ?: @"";
-    UIFont *chosen = PulseNetGraphFont(12.0);
-    if (available > 40.0 && text.length) {
-        CGFloat width = [text sizeWithAttributes:@{NSFontAttributeName: chosen}].width;
-        if (width > available) chosen = PulseNetGraphFont(11.0);
-        if (available > 40.0) {
-            width = [text sizeWithAttributes:@{NSFontAttributeName: chosen}].width;
-            if (width > available) chosen = PulseNetGraphFont(10.0);
+    CGFloat available = MAX(bounds.size.width - sideInset * 2.0, 1.0);
+    NSArray<NSString *> *parts = _netGraphParts ?: @[];
+    NSString *single = [parts componentsJoinedByString:@"  "];
+
+    NSString *text = single;
+    CGFloat fontSize = 12.0;
+    NSInteger lineCount = 1;
+    BOOL fits = NO;
+    for (NSNumber *candidate in @[@12.0, @11.0, @10.0]) {
+        UIFont *font = PulseNetGraphFont(candidate.doubleValue);
+        if ([single sizeWithAttributes:@{NSFontAttributeName: font}].width <= available) {
+            fontSize = candidate.doubleValue;
+            fits = YES;
+            break;
         }
     }
-    _netGraphLabel.font = chosen;
+    if (!fits && parts.count > 1) {                    // two balanced lines at the smallest size
+        NSUInteger split = (parts.count + 1) / 2;
+        NSString *first = [[parts subarrayWithRange:NSMakeRange(0, split)] componentsJoinedByString:@"  "];
+        NSString *second = [[parts subarrayWithRange:NSMakeRange(split, parts.count - split)] componentsJoinedByString:@"  "];
+        text = [NSString stringWithFormat:@"%@\n%@", first, second];
+        fontSize = 10.0;
+        lineCount = 2;
+    }
 
-    CGFloat lineHeight = ceil(chosen.lineHeight);
-    CGFloat bottomInset = safe.bottom > 0.0 ? safe.bottom : 0.0;
-    CGFloat originY = bounds.size.height - bottomInset - lineHeight - 4.0;
-    if (originY < 0.0) originY = bounds.size.height - lineHeight;
+    UIFont *font = PulseNetGraphFont(fontSize);
+    if (![_netGraphLabel.text isEqualToString:text]) {
+        _netGraphLabel.text = text;
+    }
+    _netGraphLabel.font = font;
+    _netGraphLabel.numberOfLines = lineCount;
 
-    _netGraphContainer.frame = CGRectMake(0.0, originY, bounds.size.width, lineHeight);
-    _netGraphLabel.frame = CGRectMake(sideInset, 0.0, MAX(available, 0.0), lineHeight);
+    CGFloat lineHeight = ceil(font.lineHeight);
+    CGFloat totalHeight = lineHeight * (CGFloat)lineCount + (CGFloat)(lineCount - 1);
+    CGFloat topY = safe.top + 6.0;
+    CGFloat bottomY = bounds.size.height - (safe.bottom > 0.0 ? safe.bottom : 0.0) - totalHeight - 4.0;
+    if (bottomY < topY) bottomY = topY;
+
+    CGFloat y;
+    if ([_positionName hasPrefix:@"bottom"]) {
+        y = bottomY;
+    } else if ([_positionName isEqualToString:@"topCenter"]) {
+        y = (topY + bottomY) * 0.5;                    // mid
+    } else if ([_positionName hasPrefix:@"top"]) {
+        y = topY;
+    } else {                                           // custom: free vertical position
+        y = topY + fminf(fmaxf(_customY, 0.0), 1.0) * (bottomY - topY);
+    }
+
+    _netGraphContainer.frame = CGRectMake(0.0, y, bounds.size.width, totalHeight);
+    _netGraphLabel.frame = CGRectMake(sideInset, 0.0, available, totalHeight);
 }
 
 - (void)updateNetGraphText {
     if (!_netGraphLabel) return;
-    PulseNetworkStatus status = _lastNetworkStatus;
-
-    NSMutableString *text = [NSMutableString stringWithCapacity:80];
-    [text appendFormat:@"FPS %@", PulseFormatMetricValue(PulseMetricFPS, _latestValues[PulseMetricFPS], _latestValid[PulseMetricFPS])];
-    if (_showMetric[PulseMetricCPU]) {
-        [text appendFormat:@"  CPU %@", PulseFormatMetricValue(PulseMetricCPU, _latestValues[PulseMetricCPU], _latestValid[PulseMetricCPU])];
+    NSMutableArray<NSString *> *parts = [NSMutableArray arrayWithCapacity:PulseMetricCount];
+    for (NSUInteger k = 0; k < PulseMetricCount; k++) {
+        NSUInteger i = kPulseNetGraphOrder[k];
+        if (!_showMetric[i]) continue;
+        NSString *value = PulseFormatMetricValue(i, _latestValues[i], _latestValid[i]);
+        if (i == PulseMetricPing && !_latestValid[i]) {
+            value = (_lastNetworkStatus == PulseNetworkStatusOffline) ? @"--" : @"...";
+        }
+        [parts addObject:[NSString stringWithFormat:@"%@ %@", kPulseNetGraphTitles[i], value]];
     }
-    if (_showMetric[PulseMetricRAM]) {
-        [text appendFormat:@"  RAM %@", PulseFormatMetricValue(PulseMetricRAM, _latestValues[PulseMetricRAM], _latestValid[PulseMetricRAM])];
+    if (_lastNetworkStatus == PulseNetworkStatusCellular) {
+        [parts addObject:@"LTE"];
     }
-    if (_showMetric[PulseMetricTemp] && _latestValid[PulseMetricTemp]) {
-        [text appendFormat:@"  %@", PulseFormatMetricValue(PulseMetricTemp, _latestValues[PulseMetricTemp], YES)];
-    }
-    if (_showMetric[PulseMetricNetDown]) {
-        [text appendFormat:@"  DL %@", PulseFormatMetricValue(PulseMetricNetDown, _latestValues[PulseMetricNetDown], _latestValid[PulseMetricNetDown])];
-    }
-    if (_showMetric[PulseMetricNetUp]) {
-        [text appendFormat:@"  UL %@", PulseFormatMetricValue(PulseMetricNetUp, _latestValues[PulseMetricNetUp], _latestValid[PulseMetricNetUp])];
-    }
-    if (_showMetric[PulseMetricPing]) {
-        NSString *ping = _latestValid[PulseMetricPing]
-            ? PulseFormatMetricValue(PulseMetricPing, _latestValues[PulseMetricPing], YES)
-            : (status == PulseNetworkStatusOffline ? @"--" : @"...");
-        [text appendFormat:@"  PING %@", ping];
-    }
-    if (status == PulseNetworkStatusCellular && ![text hasSuffix:@"4G"]) {
-        [text appendString:@"  LTE"];
-    }
-    if (![_netGraphLabel.text isEqualToString:text]) {
-        _netGraphLabel.text = text;
-        [self layoutNetGraph];
-    }
+    _netGraphParts = parts;
+    [self layoutNetGraph];
 }
 
 #pragma mark - Apply settings
@@ -547,14 +573,14 @@ static UIFont *PulseNetGraphFont(CGFloat size) {
     memset(active, 0, sizeof(active));
     for (NSUInteger i = 0; i < PulseMetricCount; i++) {
         BOOL show = [_store boolForKey:kPulseShowKeys[i]];
-        BOOL graph = [_store boolForKey:kPulseGraphKeys[i]] && !_isNetGraphMode;
+        BOOL graph = [_store boolForKey:kPulseGraphKeys[i]];
         _showMetric[i] = show;
         _graphMetric[i] = graph;
         if (show) {
             _visibleCount++;
             if (graph) _hasAnyVisibleGraph = YES;
         }
-        active[i] = show || i == PulseMetricFPS || i == PulseMetricNetDown || i == PulseMetricNetUp;
+        active[i] = show;   // strictly follow the user's toggles in every theme
     }
     [_metrics setActiveMetrics:active];
 

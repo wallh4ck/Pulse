@@ -210,7 +210,13 @@ static void PulseSettingsChangedCallback(CFNotificationCenterRef center,
         return;
     }
     if (![data writeToFile:path options:NSDataWritingAtomic error:&error]) {
-        return;
+        // Never lose the user's toggles: if the canonical path is not writable for some reason,
+        // mirror to the legacy location so this object (and the tweak) still sees the change.
+        [[NSFileManager defaultManager] createDirectoryAtPath:[kPulseLegacyPreferencesPlist stringByDeletingLastPathComponent]
+                                  withIntermediateDirectories:YES
+                                                   attributes:nil
+                                                        error:NULL];
+        [data writeToFile:kPulseLegacyPreferencesPlist options:NSDataWritingAtomic error:NULL];
     }
     [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @0600}
                                       ofItemAtPath:path
