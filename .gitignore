@@ -1,0 +1,14 @@
+# Theos / build artifacts
+.theos/
+obj/
+packages/
+*.deb
+*.dylib
+*.o
+*.log
+
+# Local delivery report (not part of the source release)
+RESULT.md
+
+# macOS
+.DS_Store
