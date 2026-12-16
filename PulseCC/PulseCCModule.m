@@ -77,6 +77,14 @@ static void PulseCCReloadCallback(CFNotificationCenterRef center, void *observer
 
 - (Class)settingsCellClass { return [PulseCCSettingsCell class]; }
 
+- (UIImage *)settingsIcon {
+    return [UIImage imageNamed:@"icon" inBundle:[NSBundle bundleForClass:self.class] compatibleWithTraitCollection:nil];
+}
+
+- (UIImage *)settingsCellIcon { return [self settingsIcon]; }
+- (UIImage *)moduleIcon { return [self settingsIcon]; }
+- (UIImage *)smallIcon { return [self settingsIcon]; }
+
 - (UIImage *)pulseSymbolNamed:(NSString *)name {
     static UIImageSymbolConfiguration *configuration;
     static dispatch_once_t onceToken;
