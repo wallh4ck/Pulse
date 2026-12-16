@@ -14,6 +14,7 @@ static UIColor *gPulseOrangeColor;
 static UIColor *gPulseRedColor;
 static UIColor *gPulseCardColor;
 static UIColor *gPulseBorderColor;
+static UIColor *gPulseBrandColor;
 
 static void PulseCacheAppearance(void) {
     static dispatch_once_t onceToken;
@@ -29,8 +30,9 @@ static void PulseCacheAppearance(void) {
         gPulseGreenColor = UIColor.systemGreenColor;
         gPulseOrangeColor = UIColor.systemOrangeColor;
         gPulseRedColor = UIColor.systemRedColor;
-        gPulseCardColor = [UIColor colorWithRed:0.08 green:0.08 blue:0.09 alpha:0.90];
-        gPulseBorderColor = [UIColor colorWithWhite:1.0 alpha:0.14];
+        gPulseCardColor = [UIColor colorWithRed:0.035 green:0.055 blue:0.085 alpha:0.94];
+        gPulseBorderColor = [UIColor colorWithRed:0.30 green:0.70 blue:1.0 alpha:0.22];
+        gPulseBrandColor = [UIColor colorWithRed:0.35 green:0.80 blue:1.0 alpha:1.0];
     });
 }
 
@@ -49,6 +51,10 @@ static UIColor *PulseAccentColor(PulseMetric metric) {
 
 @implementation PulseOverlayViewController {
     UIView *_card;
+    UIView *_headerDot;
+    UIView *_headerRule;
+    UILabel *_headerTitle;
+    UILabel *_headerDetail;
     UILabel *_cliLabel;
     NSArray<UILabel *> *_nameLabels;
     NSArray<UILabel *> *_valueLabels;
@@ -83,6 +89,28 @@ static UIColor *PulseAccentColor(PulseMetric metric) {
     _card.opaque = NO;
     _card.layer.cornerCurve = kCACornerCurveContinuous;
     [root addSubview:_card];
+
+    _headerDot = [[UIView alloc] initWithFrame:CGRectZero];
+    _headerDot.backgroundColor = gPulseBrandColor;
+    _headerDot.layer.cornerRadius = 3.0;
+    [_card addSubview:_headerDot];
+
+    _headerTitle = [[UILabel alloc] initWithFrame:CGRectZero];
+    _headerTitle.text = @"PULSE";
+    _headerTitle.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];
+    _headerTitle.textColor = gPulsePrimaryColor;
+    [_card addSubview:_headerTitle];
+
+    _headerDetail = [[UILabel alloc] initWithFrame:CGRectZero];
+    _headerDetail.text = @"SYSTEM MONITOR";
+    _headerDetail.font = [UIFont monospacedDigitSystemFontOfSize:8.0 weight:UIFontWeightMedium];
+    _headerDetail.textColor = gPulseBrandColor;
+    _headerDetail.textAlignment = NSTextAlignmentRight;
+    [_card addSubview:_headerDetail];
+
+    _headerRule = [[UIView alloc] initWithFrame:CGRectZero];
+    _headerRule.backgroundColor = gPulseBorderColor;
+    [_card addSubview:_headerRule];
 
     NSMutableArray<UILabel *> *names = [NSMutableArray arrayWithCapacity:PulseMetricCount];
     NSMutableArray<UILabel *> *values = [NSMutableArray arrayWithCapacity:PulseMetricCount];
@@ -200,16 +228,25 @@ static UIColor *PulseAccentColor(PulseMetric metric) {
         _show[PulseMetricNetwork];
 
     _cliLabel.hidden = !_cliMode;
+    _headerDot.hidden = _cliMode;
+    _headerTitle.hidden = _cliMode;
+    _headerDetail.hidden = _cliMode;
+    _headerRule.hidden = _cliMode;
     if (_cliMode) {
         _card.backgroundColor = UIColor.clearColor;
         _card.layer.borderWidth = 0.0;
         _card.layer.borderColor = NULL;
         _card.layer.cornerRadius = 0.0;
+        _card.layer.shadowOpacity = 0.0;
     } else {
         _card.backgroundColor = gPulseCardColor;
         _card.layer.borderWidth = 0.5;
         _card.layer.borderColor = gPulseBorderColor.CGColor;
-        _card.layer.cornerRadius = 14.0;
+        _card.layer.cornerRadius = 16.0;
+        _card.layer.shadowColor = UIColor.blackColor.CGColor;
+        _card.layer.shadowOpacity = 0.28;
+        _card.layer.shadowRadius = 12.0;
+        _card.layer.shadowOffset = CGSizeMake(0.0, 5.0);
     }
     _pan.enabled = _custom;
     _card.userInteractionEnabled = _custom;
@@ -274,13 +311,17 @@ static UIColor *PulseAccentColor(PulseMetric metric) {
     } else {
         width = MIN(anyGraph ? 288.0 : 250.0,
                     MAX(160.0, CGRectGetWidth(self.view.bounds) / _scale - 16.0));
-        height = MAX(1, _visibleCount) * 20.0 + 16.0;
+        height = MAX(1, _visibleCount) * 20.0 + 48.0;
+        _headerDot.frame = CGRectMake(12.0, 14.0, 6.0, 6.0);
+        _headerTitle.frame = CGRectMake(25.0, 7.0, 70.0, 20.0);
+        _headerDetail.frame = CGRectMake(width - 118.0, 9.0, 106.0, 16.0);
+        _headerRule.frame = CGRectMake(12.0, 32.0, width - 24.0, 0.5);
         NSInteger row = 0;
         for (PulseMetric i = 0; i < PulseMetricCount; i++) {
             if (!_show[i]) {
                 continue;
             }
-            const CGFloat y = 8.0 + row * 20.0;
+            const CGFloat y = 40.0 + row * 20.0;
             _nameLabels[i].frame = CGRectMake(10.0, y, 54.0, 18.0);
             const CGFloat valueRight = _graphs[i] ? width - 72.0 : width - 10.0;
             _valueLabels[i].frame = CGRectMake(66.0, y, valueRight - 66.0, 18.0);
@@ -298,6 +339,12 @@ static UIColor *PulseAccentColor(PulseMetric metric) {
         _valueLabels[i].layer.contentsScale = contentsScale;
         [_graphViews[i] setContentsScale:contentsScale];
     }
+    for (UILabel *label in @[_headerTitle, _headerDetail]) {
+        label.contentScaleFactor = contentsScale;
+        label.layer.contentsScale = contentsScale;
+    }
+    _headerDot.layer.contentsScale = contentsScale;
+    _headerRule.layer.contentsScale = contentsScale;
     _cliLabel.contentScaleFactor = contentsScale;
     _cliLabel.layer.contentsScale = contentsScale;
 }

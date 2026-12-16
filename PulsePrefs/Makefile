@@ -6,7 +6,7 @@ include $(THEOS)/makefiles/common.mk
 
 BUNDLE_NAME = PulsePrefs
 PulsePrefs_FILES = PulseSettingsController.m PulseThemeController.m ../Shared/PulseStore.m
-PulsePrefs_FRAMEWORKS = UIKit Foundation
+PulsePrefs_FRAMEWORKS = UIKit Foundation QuartzCore
 PulsePrefs_PRIVATE_FRAMEWORKS = Preferences
 PulsePrefs_INSTALL_PATH = /Library/PreferenceBundles
 PulsePrefs_RESOURCE_DIRS = Resources
