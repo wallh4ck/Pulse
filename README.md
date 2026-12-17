@@ -27,6 +27,12 @@
 
 **Pulse** is a lightweight system-metrics HUD for rootless jailbroken iPhones. A high-level transparent window renders above the Home Screen, Lock Screen, Notification Center, apps, and games — while the telemetry engine remains hosted in **SpringBoard**, without injection into every app process.
 
+<div align="center">
+  <img src="https://files.catbox.moe/ak94wz.png" alt="Pulse — native settings, Dark Material HUD and CLI Mode" width="100%" />
+</div>
+
+<br />
+
 <table>
   <tr>
     <td width="33%">
