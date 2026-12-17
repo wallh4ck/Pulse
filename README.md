@@ -12,6 +12,8 @@
 
   <br /><br />
 
+  <a href="sileo://source/https://wallh4ck.github.io/"><strong>Add to Sileo</strong></a>
+  &nbsp;·&nbsp;
   <a href="https://github.com/wallh4ck/Pulse/releases/latest"><strong>Download</strong></a>
   &nbsp;·&nbsp;
   <a href="#installation"><strong>Installation</strong></a>
@@ -116,18 +118,29 @@ CADisplayLink ──► C ring buffer ──► Serial utility queue ──► D
 
 ## Installation
 
-### 1. Download
+### Sileo repository — recommended
 
-Get the latest `com.astro.pulse_1.1.1_iphoneos-arm64.deb` from [**Releases**](https://github.com/wallh4ck/Pulse/releases/latest).
+1. Open [**Add ASTRO RnD to Sileo**](sileo://source/https://wallh4ck.github.io/) on your jailbroken iPhone.
+2. Add the source, open **Pulse** in Sileo, and install the package.
 
-### 2. Install
+If the direct link does not open Sileo, add the source manually through **Sources → +**:
+
+```text
+https://wallh4ck.github.io/
+```
+
+The repository includes the latest release package, checksums, native Pulse depiction, screenshots, and release links.
+
+<details>
+<summary><strong>Or install the .deb manually</strong></summary>
+
+<br />
+
+Download the latest `com.astro.pulse_1.1.1_iphoneos-arm64.deb` from [**Releases**](https://github.com/wallh4ck/Pulse/releases/latest).
 
 **Sileo / Filza:** transfer the `.deb` to your device, install it, then reload SpringBoard.
 
-<details>
-<summary><strong>Or install over SSH with dpkg</strong></summary>
-
-<br />
+**SSH with dpkg:**
 
 ```sh
 scp com.astro.pulse_1.1.1_iphoneos-arm64.deb mobile@<iphone-ip>:/tmp/
@@ -138,7 +151,7 @@ sudo /var/jb/usr/bin/sbreload
 
 </details>
 
-### 3. Make it yours
+### Make it yours
 
 1. Open **Settings → Pulse** and choose metrics, graphs, mode, position, and scale.
 2. Add the **Pulse** toggle in **Settings → Control Center**.
@@ -226,6 +239,8 @@ Pulse has no third-party runtime dependencies beyond the jailbreak environment.
     <strong>ASTRO RnD</strong><br />
     <sub>Designed by <a href="https://github.com/wallh4ck">wallh4ck</a> · Feedback & contact: <a href="https://t.me/aimskype">@aimskype</a></sub>
   </p>
+  <a href="sileo://source/https://wallh4ck.github.io/"><strong>Add to Sileo</strong></a>
+  &nbsp;·&nbsp;
   <a href="https://github.com/wallh4ck/Pulse/releases/latest"><strong>Download Pulse</strong></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/wallh4ck/Pulse/issues/new"><strong>Report an issue</strong></a>
