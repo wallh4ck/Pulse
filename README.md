@@ -6,7 +6,7 @@
     <sub>Minimalist real-time telemetry, hosted directly inside SpringBoard.</sub>
   </p>
 
-  <a href="https://github.com/wallh4ck/Pulse/releases/tag/v1.1.2"><img src="https://img.shields.io/badge/RELEASE-v1.1.2-0d1117?style=for-the-badge&labelColor=161b22&color=0a2540" alt="Version 1.1.2" /></a>
+  <a href="https://github.com/wallh4ck/Pulse/releases/tag/v1.1.3"><img src="https://img.shields.io/badge/RELEASE-v1.1.3-0d1117?style=for-the-badge&labelColor=161b22&color=0a2540" alt="Version 1.1.3" /></a>
   <img src="https://img.shields.io/badge/PLATFORM-ROOTLESS_iOS-0d1117?style=for-the-badge&logo=apple&logoColor=79c0ff&labelColor=161b22" alt="Rootless iOS" />
   <img src="https://img.shields.io/badge/ARCH-arm64-0d1117?style=for-the-badge&labelColor=161b22&color=0a2540" alt="arm64" />
 
@@ -136,16 +136,16 @@ The repository includes the latest release package, checksums, native Pulse depi
 
 <br />
 
-Download the latest `com.astro.pulse_1.1.2_iphoneos-arm64.deb` from [**Releases**](https://github.com/wallh4ck/Pulse/releases/latest).
+Download the latest `com.astro.pulse_1.1.3_iphoneos-arm64.deb` from [**Releases**](https://github.com/wallh4ck/Pulse/releases/latest).
 
 **Sileo / Filza:** transfer the `.deb` to your device, install it, then reload SpringBoard.
 
 **SSH with dpkg:**
 
 ```sh
-scp com.astro.pulse_1.1.2_iphoneos-arm64.deb mobile@<iphone-ip>:/tmp/
+scp com.astro.pulse_1.1.3_iphoneos-arm64.deb mobile@<iphone-ip>:/tmp/
 ssh mobile@<iphone-ip>
-sudo /var/jb/usr/bin/dpkg -i /tmp/com.astro.pulse_1.1.2_iphoneos-arm64.deb
+sudo /var/jb/usr/bin/dpkg -i /tmp/com.astro.pulse_1.1.3_iphoneos-arm64.deb
 sudo /var/jb/usr/bin/sbreload
 ```
 
@@ -177,7 +177,7 @@ make clean package FINALPACKAGE=1
 The release package is written to:
 
 ```text
-packages/com.astro.pulse_1.1.2_iphoneos-arm64.deb
+packages/com.astro.pulse_1.1.3_iphoneos-arm64.deb
 ```
 
 <details>
