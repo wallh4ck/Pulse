@@ -53,7 +53,7 @@
     UILabel *eyebrow = [self labelWithText:@"ASTRO RnD  /  SYSTEM TELEMETRY" font:[UIFont monospacedDigitSystemFontOfSize:10 weight:UIFontWeightSemibold] color:[UIColor colorWithRed:0.48 green:0.75 blue:0.94 alpha:1.0]];
     UILabel *title = [self labelWithText:@"Pulse" font:[UIFont systemFontOfSize:38 weight:UIFontWeightBold] color:UIColor.whiteColor];
     UILabel *subtitle = [self labelWithText:@"Your iPhone's vital signs. One elegant overlay." font:[UIFont systemFontOfSize:13 weight:UIFontWeightMedium] color:[UIColor colorWithWhite:0.88 alpha:0.88]];
-    UILabel *version = [self labelWithText:@"VERSION 1.1.1  •  ROOTLESS iOS  •  ARM64" font:[UIFont monospacedDigitSystemFontOfSize:10 weight:UIFontWeightMedium] color:[UIColor colorWithWhite:0.70 alpha:0.80]];
+    UILabel *version = [self labelWithText:@"VERSION 1.1.2  •  ROOTLESS iOS  •  ARM64" font:[UIFont monospacedDigitSystemFontOfSize:10 weight:UIFontWeightMedium] color:[UIColor colorWithWhite:0.70 alpha:0.80]];
     UILayoutGuide *safe = self.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
         [icon.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:20], [icon.topAnchor constraintEqualToAnchor:safe.topAnchor constant:20], [icon.widthAnchor constraintEqualToConstant:42], [icon.heightAnchor constraintEqualToConstant:42],
